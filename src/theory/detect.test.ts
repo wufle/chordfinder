@@ -145,6 +145,6 @@ describe('detectChord: small and odd inputs', () => {
   });
 
   it('shows notes only for clusters that match nothing', () => {
-    expect(detectChord(midi('C4 C#4 D4'), C_MAJOR)).toMatchObject({ kind: 'cluster', names: ['C', 'C♯', 'D'] });
+    expect(detectChord(midi('C4 C#4 D4'), C_MAJOR)).toMatchObject({ kind: 'cluster', names: ['C', 'D♭', 'D'] });
   });
 });

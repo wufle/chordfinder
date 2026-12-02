@@ -27,6 +27,8 @@ interface ProgressionViewProps {
   /** Suggestions after the last chord. */
   nextUp: Suggestion[];
   onTry: (s: Suggestion) => void;
+  /** Style picker shown above the "After X, try" row. */
+  stylePicker?: React.ReactNode;
   onAudition: (item: ProgressionItem) => void;
   saved: SavedProgression[];
   setSaved: (saved: SavedProgression[]) => void;
@@ -56,6 +58,7 @@ export function ProgressionView(props: ProgressionViewProps) {
     player,
     nextUp,
     onTry,
+    stylePicker,
     onAudition,
     saved,
     setSaved,
@@ -247,6 +250,7 @@ export function ProgressionView(props: ProgressionViewProps) {
         </>
       )}
 
+      {last && nextUp.length > 0 && stylePicker && <div className="prog-style">{stylePicker}</div>}
       {last && nextUp.length > 0 && (
         <div className="try-row">
           <span className="muted-inline">After {formatChord(last.id, musicalKey).text}, try</span>

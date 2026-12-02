@@ -11,8 +11,9 @@ import {
 } from './harmony';
 import { prettyAccidentals, spellPitchClass, type MusicalKey } from './key';
 import { pitchClass } from './notes';
+import { STYLES, type StyleId, type StyleProfile, type SuggestionTag } from './styles';
 
-export type SuggestionTag = 'strong' | 'in key' | 'fifth move' | 'tension' | 'colour' | 'smooth';
+export type { SuggestionTag } from './styles';
 
 export interface Suggestion {
   id: ChordId;
@@ -162,13 +163,24 @@ function borrowedChords(key: MusicalKey, sevenths: boolean): { id: ChordId; reas
  * score, a tag and a one-line reason. Rule-based: diatonic moves, fifth moves,
  * secondary dominants, borrowed chords and shared notes.
  */
-export function suggestNext(current: ChordId, key: MusicalKey, limit = MAX_SUGGESTIONS): Suggestion[] {
-  const sevenths = hasSeventh(current.type);
+export function suggestNext(
+  current: ChordId,
+  key: MusicalKey,
+  styleId: StyleId = 'pop',
+  limit = MAX_SUGGESTIONS,
+): Suggestion[] {
+  const style = STYLES[styleId];
+  const sevenths = style.flavour !== 'match' || hasSeventh(current.type);
+  const chordFor = (degree: number) => styledDiatonic(key, degree, sevenths, style);
   const currentPcs = new Set(chordPitchClasses(current));
-  const fromDegree = isDiatonic(key, current) ? degreeOf(key, current.rootPc) : -1;
-  const homeChord = diatonicChord(key, 0, sevenths);
+  const rootDegree = degreeOf(key, current.rootPc);
+  const fromDegree =
+    isDiatonic(key, current) || (rootDegree >= 0 && sameChord(current, chordFor(rootDegree))) ? rootDegree : -1;
+  const moveStrength = (from: number, to: number) =>
+    (key.mode === 'major' ? style.moves?.[`${from}>${to}`] : undefined) ?? MOVES[key.mode][from]![to]!;
+  const homeChord = chordFor(0);
   const home = formatChord(homeChord, key).text;
-  const dominant = formatChord(diatonicChord(key, 4, sevenths), key).text;
+  const dominant = formatChord(chordFor(4), key).text;
   const spell = (pc: number) => prettyAccidentals(spellPitchClass(pc, key));
 
   const entries = new Map<string, Entry>();
@@ -186,8 +198,8 @@ export function suggestNext(current: ChordId, key: MusicalKey, limit = MAX_SUGGE
 
   // 1. Diatonic chords, weighted by the common-move table.
   for (let to = 0; to < 7; to++) {
-    const id = diatonicChord(key, to, sevenths);
-    const strength = fromDegree >= 0 ? MOVES[key.mode][fromDegree]![to]! : to === 0 ? 0.5 : 0.25;
+    const id = chordFor(to);
+    const strength = fromDegree >= 0 ? moveStrength(fromDegree, to) : to === 0 ? 0.5 : 0.25;
     const reason = diatonicReason(key, fromDegree, to, { home, dominant, sharedNames: sharedNames(id) });
     add(id, { tag: strength >= STRONG_THRESHOLD ? 'strong' : 'in key', points: strength, reason });
   }
@@ -200,7 +212,7 @@ export function suggestNext(current: ChordId, key: MusicalKey, limit = MAX_SUGGE
   ] as const) {
     const rootPc = pitchClass(current.rootPc + interval);
     const d = scale.indexOf(rootPc);
-    const id = d >= 0 ? diatonicChord(key, d, sevenths) : { rootPc, type: sevenths ? '7' : 'M' };
+    const id = d >= 0 ? chordFor(d) : { rootPc, type: sevenths ? '7' : 'M' };
     // An out-of-key chord resolving down a fifth into the key is the strong move.
     const resolves = fromDegree < 0 && interval === 5 && d >= 0;
     add(id, {
@@ -212,11 +224,14 @@ export function suggestNext(current: ChordId, key: MusicalKey, limit = MAX_SUGGE
 
   // 3. Secondary dominants: V7 of each diatonic chord except the tonic.
   for (let target = 1; target < 7; target++) {
-    const targetChord = diatonicChord(key, target, sevenths);
+    const targetChord = chordFor(target);
     if (chordQuality(targetChord.type) === 'diminished') continue;
     const id: ChordId = { rootPc: pitchClass(targetChord.rootPc + 7), type: '7' };
     if (isDiatonic(key, id)) continue;
-    const headingThere = fromDegree >= 0 && MOVES[key.mode][fromDegree]![target]! >= 0.6;
+    // Already one of the style's own chords (C7 is home in blues, not tension).
+    const own = degreeOf(key, id.rootPc);
+    if (own >= 0 && chordFor(own).type === id.type) continue;
+    const headingThere = fromDegree >= 0 && moveStrength(fromDegree, target) >= 0.6;
     const targetText = formatChord(targetChord, key).text;
     add(
       id,
@@ -235,9 +250,15 @@ export function suggestNext(current: ChordId, key: MusicalKey, limit = MAX_SUGGE
     add(id, { tag: 'colour', points: fromTonicOrFour ? 0.45 : 0.3, reason });
   }
 
+  // 5. Chords typical of the chosen style.
+  for (const extra of style.extras?.({ key, tonic: tonicPc(key), fromDegree, sevenths }) ?? []) {
+    add(extra.id, { tag: extra.tag, points: extra.points, reason: extra.reason }, extra.roman);
+  }
+
   // Score: best source + a little for every other source + shared notes.
   const scored: Suggestion[] = [...entries.values()].map((e) => {
-    const sorted = [...e.contributions].sort((a, b) => b.points - a.points);
+    const weighted = e.contributions.map((c) => ({ ...c, points: c.points * style.weights[c.tag] }));
+    const sorted = weighted.sort((a, b) => b.points - a.points);
     const best = sorted[0]!;
     const shared = chordPitchClasses(e.id).filter((pc) => currentPcs.has(pc)).length;
     const sharedBonus = shared >= 2 ? shared * SHARED_NOTE_BONUS : 0;
@@ -249,34 +270,50 @@ export function suggestNext(current: ChordId, key: MusicalKey, limit = MAX_SUGGE
       if (!/keeps|Shares/.test(reason)) reason = `Smooth move, keeps ${joinNames(sharedNames(e.id))}`;
     }
     const extra = sorted.slice(1).reduce((sum, c) => sum + c.points * 0.25, 0);
+    const q = chordQuality(e.id.type);
+    const bias = q === 'minor' || q === 'diminished' ? style.minorBias : style.majorBias;
     return {
       id: e.id,
       text: formatChord(e.id, key).text,
       roman: e.roman,
       tag,
       reason,
-      score: best.points + extra + sharedBonus,
+      score: (best.points + extra + sharedBonus) * bias,
       shared,
     };
   });
 
   scored.sort((a, b) => b.score - a.score || a.text.localeCompare(b.text));
-  return pickVaried(scored, limit);
+  return pickVaried(scored, limit, style.caps, style.ensure);
 }
 
-/** At most this many of a tag, so secondary dominants don't crowd out the basics. */
-const TAG_CAP: Partial<Record<SuggestionTag, number>> = { tension: 2, colour: 2, 'fifth move': 1 };
+/** The chord on a degree as the style plays it: blues makes I, IV and V dominant sevenths. */
+function styledDiatonic(key: MusicalKey, degree: number, sevenths: boolean, style: StyleProfile): ChordId {
+  const chord = diatonicChord(key, degree, sevenths);
+  if (style.flavour !== 'blues') return chord;
+  if (key.mode === 'major' && [0, 3, 4].includes(degree)) return { rootPc: chord.rootPc, type: '7' };
+  if (key.mode === 'minor' && [0, 3].includes(degree)) return { rootPc: chord.rootPc, type: 'm7' };
+  return chord;
+}
 
-/** Top suggestions with the tag caps applied, making room for one tension and one colour chord. */
-function pickVaried(sorted: Suggestion[], limit: number): Suggestion[] {
+/**
+ * Top suggestions with the style's tag caps applied (so secondary dominants
+ * don't crowd out the basics), making room for each tag the style insists on.
+ */
+function pickVaried(
+  sorted: Suggestion[],
+  limit: number,
+  caps: Partial<Record<SuggestionTag, number>>,
+  ensure: readonly SuggestionTag[],
+): Suggestion[] {
   const counts = new Map<SuggestionTag, number>();
   const capped = sorted.filter((s) => {
     const n = (counts.get(s.tag) ?? 0) + 1;
     counts.set(s.tag, n);
-    return n <= (TAG_CAP[s.tag] ?? Infinity);
+    return n <= (caps[s.tag] ?? Infinity);
   });
   const picked = capped.slice(0, limit);
-  for (const tag of ['tension', 'colour'] as const) {
+  for (const tag of ensure) {
     if (picked.some((s) => s.tag === tag)) continue;
     const candidate = capped.find((s) => s.tag === tag);
     if (!candidate) continue;

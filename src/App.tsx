@@ -4,6 +4,7 @@ import { usePlayer } from './audio/usePlayer';
 import { useSynth } from './audio/useSynth';
 import { ProgressionView } from './components/ProgressionView';
 import { SoundControl } from './components/SoundControl';
+import { StylePicker } from './components/StylePicker';
 import { ChordHeader } from './components/ChordHeader';
 import { KeyPicker } from './components/KeyPicker';
 import { Keyboard } from './components/Keyboard';
@@ -37,6 +38,7 @@ import {
   type ProgressionItem,
   type SavedProgression,
 } from './theory/progression';
+import { isStyleId, type StyleId } from './theory/styles';
 import { suggestNext, type Suggestion } from './theory/suggest';
 import { closestVoicing, voiceMoves } from './theory/voicing';
 import { usePersistentState } from './usePersistentState';
@@ -85,6 +87,7 @@ export function App() {
   const [recording, setRecording] = usePersistentState('chordfinder.recording', true, isBool);
   const [bpm, setBpm] = usePersistentState('chordfinder.bpm', 90, isBpm);
   const [loop, setLoop] = usePersistentState('chordfinder.loop', true, isBool);
+  const [style, setStyle] = usePersistentState<StyleId>('chordfinder.style', 'pop', isStyleId);
   const sound = useSynth();
   const player = usePlayer(items, bpm, loop);
 
@@ -185,8 +188,8 @@ export function App() {
   // ---- suggestions ----
   const currentId = current ? `${current.id.rootPc}:${current.id.type}` : '';
   const suggestions = useMemo(
-    () => (current ? suggestNext(current.id, key) : []),
-    [currentId, key], // current is rebuilt each render; its identity is root + type
+    () => (current ? suggestNext(current.id, key, style) : []),
+    [currentId, key, style], // current is rebuilt each render; its identity is root + type
   );
 
   // ---- preview ----
@@ -231,8 +234,8 @@ export function App() {
   const lastItem = items.at(-1);
   const lastItemId = lastItem ? `${lastItem.id.rootPc}:${lastItem.id.type}` : '';
   const nextUp = useMemo(
-    () => (lastItem ? suggestNext(lastItem.id, key) : []),
-    [lastItemId, key], // identity of the last chord is root + type
+    () => (lastItem ? suggestNext(lastItem.id, key, style) : []),
+    [lastItemId, key, style], // identity of the last chord is root + type
   );
   const tryNext = (s: Suggestion) => {
     const notes = closestVoicing(lastItem?.notes ?? [], chordPitchClasses(s.id));
@@ -314,6 +317,7 @@ export function App() {
           player={player}
           nextUp={nextUp}
           onTry={tryNext}
+          stylePicker={<StylePicker value={style} onChange={setStyle} />}
           onAudition={(item) => audition(item.notes)}
           saved={saved}
           setSaved={setSaved}
@@ -334,6 +338,7 @@ export function App() {
             ) : (
               <ChordHeader detection={shown} musicalKey={key} live={live} />
             )}
+            <StylePicker value={style} onChange={setStyle} />
             <div className="next-label">
               Where to go next
               {current && (

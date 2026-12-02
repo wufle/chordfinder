@@ -28,36 +28,27 @@ export function keyScale(key: MusicalKey): string[] {
   return key.mode === 'major' ? [...Key.majorKey(key.tonic).scale] : [...Key.minorKey(key.tonic).natural.scale];
 }
 
-/** Number of sharps (positive) or flats (negative) in the key signature. */
-export function keyAlteration(key: MusicalKey): number {
-  const major = key.mode === 'major' ? key.tonic : Key.minorKey(key.tonic).relativeMajor;
-  return Key.majorKey(major).alteration;
-}
-
-/** Usual spelling of the black keys in C major / A minor (borrowed bIII, bVI, bVII; #IV). */
-const NEUTRAL_BLACK: Record<number, string> = { 1: 'C#', 3: 'Eb', 6: 'F#', 8: 'Ab', 10: 'Bb' };
-const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+/** Interval above the tonic used to spell each chromatic note: ♭2 ♭3 ♯4 ♭6 ♭7 (the usual borrowed degrees). */
+const CHROMATIC_INTERVALS = ['1P', '2m', '2M', '3m', '3M', '4P', '4A', '5P', '6m', '6M', '7m', '7M'];
 
 const spellerCache = new Map<string, string[]>();
 
 /**
  * Spelling of each pitch class (0–11) in a key: diatonic notes use the key's
  * own names (F# in D major, Gb in Db major). In minor keys the raised 6th and
- * 7th are treated as diatonic too. Other notes follow the key signature's
- * direction, or common practice in keys with no sharps or flats.
+ * 7th are treated as diatonic too. Other notes are spelled by their degree
+ * above the tonic (♭3, ♭6, ♭7, ♯4), so B♭ in G major, not A♯.
  */
 export function pitchClassNames(key: MusicalKey): string[] {
   const id = `${key.tonic}:${key.mode}`;
   const cached = spellerCache.get(id);
   if (cached) return cached;
 
-  const alteration = keyAlteration(key);
-  const names = SHARP_NAMES.map((sharp, pc) => {
-    if (!sharp.includes('#')) return sharp;
-    if (alteration > 0) return sharp;
-    if (alteration < 0) return FLAT_NAMES[pc]!;
-    return NEUTRAL_BLACK[pc]!;
+  const tonic = Note.chroma(key.tonic) ?? 0;
+  const names = Array.from({ length: 12 }, (_, pc) => {
+    let name = Note.pitchClass(Note.transpose(key.tonic, CHROMATIC_INTERVALS[pitchClass(pc - tonic)]!));
+    if (/##|bb/.test(name)) name = Note.pitchClass(Note.simplify(name));
+    return name;
   });
 
   const diatonic = keyScale(key);

@@ -38,15 +38,30 @@ function scoreKey(key: MusicalKey, chords: readonly ChordId[]): number {
     score += weight * (inKey === 1 ? 1.5 : inKey);
     const root = pitchClass(c.rootPc);
     const q = chordQuality(c.type);
-    if (root === tonic && q === tonicQuality) score += weight * 1.2; // the home chord itself
+    // The home chord itself, but only if it fits the key (G7 is not home in G major).
+    if (root === tonic && q === tonicQuality && inKey === 1) score += weight * 1.2;
     if (root === pitchClass(tonic + 7) && q === 'major') score += weight * (hasSeventh(c.type) ? 0.8 : 0.4); // its dominant
     if (root === pitchClass(tonic + 5) && q === (key.mode === 'major' ? 'major' : 'minor')) score += weight * 0.3;
   });
+  // Blues: dominant sevenths on both I and IV mark the key, even though neither fits it.
+  const isDom = (c: ChordId, root: number) =>
+    pitchClass(c.rootPc) === root &&
+    chordQuality(c.type) === 'major' &&
+    hasSeventh(c.type) &&
+    !c.type.startsWith('maj');
+  if (
+    key.mode === 'major' &&
+    chords.some((c) => isDom(c, tonic)) &&
+    chords.some((c) => isDom(c, pitchClass(tonic + 5)))
+  ) {
+    score += 2;
+  }
   // The first and last chords of a phrase are often the home chord.
   const last = chords.at(-1);
   const first = chords[0];
   for (const c of [first, last]) {
-    if (c && pitchClass(c.rootPc) === tonic && chordQuality(c.type) === tonicQuality) score += 0.5;
+    const fits = c && chordPitchClasses(c).every((pc) => pcs.has(pc));
+    if (c && fits && pitchClass(c.rootPc) === tonic && chordQuality(c.type) === tonicQuality) score += 0.5;
   }
   return score;
 }

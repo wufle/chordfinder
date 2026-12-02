@@ -21,6 +21,12 @@ describe('spelling by key', () => {
   it('spells the raised 7th in minor as a sharp', () => {
     expect(pitchClassNames(A_MINOR)[8]).toBe('G#');
   });
+  it('spells borrowed degrees with flats even in sharp keys', () => {
+    const g = pitchClassNames({ tonic: 'G', mode: 'major' });
+    expect([g[10], g[3], g[5]]).toEqual(['Bb', 'Eb', 'F']);
+    expect(pitchClassNames({ tonic: 'D', mode: 'major' })[0]).toBe('C');
+  });
+
   it('uses common borrowed spellings in C', () => {
     expect(pitchClassNames(C)[10]).toBe('Bb');
     expect(pitchClassNames(C)[8]).toBe('Ab');
@@ -132,6 +138,18 @@ describe('guessKey', () => {
 
   it('finds D major from a ii–V–I', () => {
     expect(guessKey([ch('E', 'm7'), ch('A', '7'), ch('D', 'maj7')])?.key).toEqual({ tonic: 'D', mode: 'major' });
+  });
+
+  it('finds C from a blues (C7 F7 C7 G7)', () => {
+    expect(guessKey([ch('C', '7'), ch('F', '7'), ch('C', '7'), ch('G', '7')])?.key).toEqual(C);
+  });
+
+  it('reads a lone dominant seventh as the V of its key', () => {
+    expect(guessKey([ch('G', '7')])?.key).toEqual(C);
+  });
+
+  it('reads a lone major triad as its own key', () => {
+    expect(guessKey([ch('G', 'M')])?.key).toEqual({ tonic: 'G', mode: 'major' });
   });
 
   it('returns null with no chords', () => {
