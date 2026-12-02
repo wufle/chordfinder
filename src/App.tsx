@@ -43,6 +43,7 @@ import { suggestNext, type Suggestion } from './theory/suggest';
 import { closestVoicing, voiceMoves } from './theory/voicing';
 import { usePersistentState } from './usePersistentState';
 import { useSettledNotes } from './useSettledNotes';
+import { useUndoableState } from './useUndoableState';
 
 const isSize = (v: unknown): v is KeyboardSize => KEYBOARD_SIZES.includes(v as KeyboardSize);
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
@@ -82,7 +83,9 @@ export function App() {
   const [hovered, setHovered] = useState<Preview | null>(null);
   const [pinned, setPinned] = useState<Preview | null>(null);
   const [view, setView] = usePersistentState<View>('chordfinder.view', 'explore', isView);
-  const [items, setItems] = usePersistentState<ProgressionItem[]>('chordfinder.progression', [], isItems);
+  const progression = useUndoableState<ProgressionItem[]>('chordfinder.progression', [], isItems);
+  const items = progression.value;
+  const setItems = progression.set;
   const [saved, setSaved] = usePersistentState<SavedProgression[]>('chordfinder.saved', [], isSaved);
   const [recording, setRecording] = usePersistentState('chordfinder.recording', true, isBool);
   const [bpm, setBpm] = usePersistentState('chordfinder.bpm', 90, isBpm);
@@ -218,6 +221,24 @@ export function App() {
     synth.stopScheduled();
     synth.playChord(notes);
   };
+  // Ctrl/Cmd+Z undoes progression edits; Ctrl+Shift+Z or Ctrl+Y redoes.
+  const { undo, redo } = progression;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA'))
+        return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) undo();
+      else if ((k === 'z' && e.shiftKey) || k === 'y') redo();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
+
   const pickSuggestion = (s: Suggestion) => {
     const unpin = pinned && sameChord(pinned.id, s.id) && pinned.id.type === s.id.type;
     setPinned(unpin ? null : { id: s.id, reason: s.reason });
@@ -317,6 +338,7 @@ export function App() {
           player={player}
           nextUp={nextUp}
           onTry={tryNext}
+          undo={progression}
           stylePicker={<StylePicker value={style} onChange={setStyle} />}
           onAudition={(item) => audition(item.notes)}
           saved={saved}

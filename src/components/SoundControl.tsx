@@ -1,8 +1,9 @@
 import type { SynthSettings } from '../audio/useSynth';
+import { VOICE_IDS, VOICES, type VoiceId } from '../audio/voices';
 
 /** Sound on/off with volume; asks for a click while the browser blocks audio. */
 export function SoundControl({ sound }: { sound: SynthSettings }) {
-  const { soundOn, setSoundOn, volume, setVolume, suspended } = sound;
+  const { soundOn, setSoundOn, volume, setVolume, voice, setVoice, suspended } = sound;
   const needsClick = soundOn && suspended;
   return (
     <span className={`pill sound${needsClick ? ' attention' : ''}`}>
@@ -10,6 +11,15 @@ export function SoundControl({ sound }: { sound: SynthSettings }) {
         <input type="checkbox" checked={soundOn} onChange={(e) => setSoundOn(e.target.checked)} />
         {needsClick ? 'Click to enable sound' : 'Sound'}
       </label>
+      {soundOn && (
+        <select value={voice} onChange={(e) => setVoice(e.target.value as VoiceId)} aria-label="Instrument">
+          {VOICE_IDS.map((id) => (
+            <option key={id} value={id}>
+              {VOICES[id].label}
+            </option>
+          ))}
+        </select>
+      )}
       {soundOn && !suspended && (
         <input
           type="range"

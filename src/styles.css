@@ -792,3 +792,87 @@ button.pill:disabled {
   padding-top: 0;
   margin-top: 0;
 }
+
+/* ---------- undo / voices ---------- */
+.undo-group {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: 6px;
+}
+.pill.icon svg {
+  flex: none;
+}
+.pill.sound select {
+  background: transparent;
+  color: var(--ink);
+  border: none;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  max-width: 130px;
+}
+.pill.sound select option {
+  background: var(--panel);
+}
+
+/* ---------- keyboard menu ---------- */
+.menu {
+  position: relative;
+}
+.menu summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--muted);
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu summary .dot {
+  margin-right: 0;
+}
+.menu[open] summary {
+  border-color: var(--muted);
+}
+.menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 10;
+  width: 280px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+.menu-detail {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.menu-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  color: var(--ink);
+  gap: 12px;
+}
+.menu-row select {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 13px;
+  max-width: 150px;
+}
+.menu-row input[type='checkbox'] {
+  accent-color: var(--root);
+  width: 16px;
+  height: 16px;
+}

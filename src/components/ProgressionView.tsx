@@ -27,6 +27,7 @@ interface ProgressionViewProps {
   /** Suggestions after the last chord. */
   nextUp: Suggestion[];
   onTry: (s: Suggestion) => void;
+  undo: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
   /** Style picker shown above the "After X, try" row. */
   stylePicker?: React.ReactNode;
   onAudition: (item: ProgressionItem) => void;
@@ -59,6 +60,7 @@ export function ProgressionView(props: ProgressionViewProps) {
     nextUp,
     onTry,
     stylePicker,
+    undo,
     onAudition,
     saved,
     setSaved,
@@ -118,6 +120,48 @@ export function ProgressionView(props: ProgressionViewProps) {
           </button>
         </div>
         <div className="prog-controls">
+          <span className="undo-group">
+            <button
+              type="button"
+              className="pill icon"
+              disabled={!undo.canUndo}
+              onClick={undo.undo}
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M5 3L2 6l3 3M2.5 6H10a4 4 0 010 8H7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              Undo
+            </button>
+            <button
+              type="button"
+              className="pill icon"
+              disabled={!undo.canRedo}
+              onClick={undo.redo}
+              title="Redo (Ctrl+Shift+Z)"
+              aria-label="Redo"
+            >
+              Redo
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M11 3l3 3-3 3M13.5 6H6a4 4 0 000 8h3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </span>
           <button
             type="button"
             className="pill"

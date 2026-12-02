@@ -1,15 +1,17 @@
 /**
- * A small Web Audio electric-piano-style synth. Plays live notes from the MIDI
- * keyboard (for keyboards with no sound of their own), previews and playback.
+ * A small Web Audio synth with several instrument voices. Plays live notes from
+ * the MIDI keyboard (for keyboards with no sound of their own), previews and
+ * playback.
  */
+import { VOICES, type VoiceDef, type VoiceId } from './voices';
 
 interface Voice {
   oscs: OscillatorNode[];
   env: GainNode;
   filter: BiquadFilterNode;
+  /** Release time of the instrument that started this note. */
+  release: number;
 }
-
-const RELEASE_S = 0.35;
 
 function freq(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);
@@ -23,6 +25,7 @@ export class Synth {
   /** Scheduled notes from previews and playback, so they can be cancelled. */
   private scheduled = new Set<Voice>();
   private volume = 0.7;
+  private voice: VoiceDef = VOICES.epiano;
   private listeners = new Set<() => void>();
 
   /** True until the browser allows audio (needs a click or key press on the page). */
@@ -46,6 +49,11 @@ export class Synth {
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(v * 0.5, this.ctx.currentTime, 0.02);
   }
 
+  /** Switch instrument. Notes already sounding keep their old sound. */
+  setVoice(id: VoiceId): void {
+    this.voice = VOICES[id];
+  }
+
   now(): number {
     return this.context().currentTime;
   }
@@ -56,11 +64,11 @@ export class Synth {
     this.live.set(midi, this.startVoice(midi, velocity, this.context().currentTime));
   }
 
-  noteOff(midi: number, release = RELEASE_S): void {
+  noteOff(midi: number, release?: number): void {
     const v = this.live.get(midi);
     if (!v || !this.ctx) return;
     this.live.delete(midi);
-    this.stopVoice(v, this.ctx.currentTime, release);
+    this.stopVoice(v, this.ctx.currentTime, release ?? v.release);
   }
 
   allNotesOff(): void {
@@ -76,7 +84,7 @@ export class Synth {
       // A slight strum makes previews easier to hear as a chord.
       const v = this.startVoice(n, velocity, t + i * 0.012);
       this.scheduled.add(v);
-      this.stopVoice(v, t + duration, RELEASE_S, () => this.scheduled.delete(v));
+      this.stopVoice(v, t + duration, v.release, () => this.scheduled.delete(v));
     });
   }
 
@@ -110,41 +118,46 @@ export class Synth {
 
   private startVoice(midi: number, velocity: number, t: number): Voice {
     const ctx = this.context();
+    const def = this.voice;
     const f = freq(midi);
     const vel = Math.max(0.05, velocity / 127);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.Q.value = 0.7;
-    const bright = 900 + 4200 * vel;
+    filter.Q.value = def.filter.q;
+    const bright = Math.min(18000, def.filter.base + def.filter.vel * vel);
     filter.frequency.setValueAtTime(bright, t);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(500, bright * 0.35), t + 1.5);
+    if (def.filter.end !== 1) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(200, bright * def.filter.end), t + def.filter.time);
+    }
 
     const env = ctx.createGain();
     // Quieter per voice as notes go up, so chords don't get harsh.
-    const level = 0.22 * vel * (1 - Math.min(0.5, Math.max(0, (midi - 60) / 80)));
+    const level = def.level * vel * (1 - Math.min(0.5, Math.max(0, (midi - 60) / 80)));
+    const sustain = Math.max(0.0001, level * def.sustain);
     env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(level, t + 0.006);
-    env.gain.exponentialRampToValueAtTime(level * 0.45, t + 0.5);
-    env.gain.exponentialRampToValueAtTime(level * 0.2, t + 3);
+    env.gain.linearRampToValueAtTime(level, t + def.attack);
+    env.gain.exponentialRampToValueAtTime(sustain, t + def.attack + def.decay);
+    if (def.fade) {
+      env.gain.exponentialRampToValueAtTime(
+        Math.max(0.0001, sustain * def.fade.to),
+        t + def.attack + def.decay + def.fade.time,
+      );
+    }
 
-    const partials: [OscillatorType, number, number][] = [
-      ['triangle', 1, 1],
-      ['sine', 2, 0.28],
-      ['sine', 1.003, 0.35], // slight detune for warmth
-    ];
-    const oscs = partials.map(([type, mult, gain]) => {
+    const oscs = def.partials.map((p) => {
       const o = ctx.createOscillator();
-      o.type = type;
-      o.frequency.value = f * mult;
+      o.type = p.type;
+      o.frequency.value = f * p.mult;
+      if (p.detune) o.detune.value = p.detune;
       const g = ctx.createGain();
-      g.gain.value = gain;
+      g.gain.value = p.gain;
       o.connect(g).connect(filter);
       o.start(t);
       return o;
     });
     filter.connect(env).connect(this.master!);
-    return { oscs, env, filter };
+    return { oscs, env, filter, release: def.release };
   }
 
   private stopVoice(v: Voice, t: number, release: number, onEnded?: () => void): void {

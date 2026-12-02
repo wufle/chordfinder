@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usePersistentState } from '../usePersistentState';
 import { synth } from './synth';
+import { isVoiceId, type VoiceId } from './voices';
 
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 const isVolume = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1;
@@ -12,7 +13,21 @@ const isVolume = (v: unknown): v is number => typeof v === 'number' && v >= 0 &&
 export function useSynth() {
   const [soundOn, setSoundOn] = usePersistentState('chordfinder.sound', true, isBool);
   const [volume, setVolume] = usePersistentState('chordfinder.volume', 0.7, isVolume);
+  const [voice, setVoiceState] = usePersistentState<VoiceId>('chordfinder.voice', 'epiano', isVoiceId);
   const [suspended, setSuspended] = useState(synth.suspended);
+
+  useEffect(() => {
+    synth.setVoice(voice);
+  }, [voice]);
+
+  /** Switch instrument and play a short C major chord so you hear it. */
+  const setVoice = (id: VoiceId) => {
+    setVoiceState(id);
+    synth.setVoice(id);
+    synth.unlock();
+    synth.stopScheduled();
+    synth.playChord([60, 64, 67, 72], 1);
+  };
 
   useEffect(() => synth.onStateChange(() => setSuspended(synth.suspended)), []);
 
@@ -38,7 +53,7 @@ export function useSynth() {
     };
   }, [soundOn]);
 
-  return { soundOn, setSoundOn, volume, setVolume, suspended };
+  return { soundOn, setSoundOn, volume, setVolume, voice, setVoice, suspended };
 }
 
 export type SynthSettings = ReturnType<typeof useSynth>;
