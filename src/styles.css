@@ -12,6 +12,7 @@
   --ivory: #f4f0e6;
   --ebony: #16171d;
   --ext: #7fb2f0;
+  --wrong: #e5484d;
   color-scheme: dark;
 }
 
@@ -963,4 +964,178 @@ button.pill:disabled {
 .surprise-note b {
   color: var(--root);
   font-weight: 600;
+}
+
+/* ---------- practice ---------- */
+.practice {
+  flex: 1;
+  margin-bottom: 20px;
+}
+.practice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 22px;
+}
+.seg {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--panel);
+  border-radius: 999px;
+  padding: 4px;
+}
+.seg button {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.seg button.active {
+  background: var(--root);
+  color: var(--bg);
+  font-weight: 600;
+}
+.practice-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+.practice-steps li {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 14px;
+  color: var(--faint);
+}
+.practice-steps li .sym {
+  font-size: 22px;
+  font-weight: 400;
+}
+.practice-steps li.current {
+  border-color: var(--root);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--root) 12%, transparent);
+}
+.practice-steps li.done {
+  color: var(--muted);
+}
+.practice-steps .mark {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  font-size: 12px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border: 1px solid currentColor;
+}
+.practice-steps li.clean .mark {
+  color: var(--third);
+}
+.practice-steps li.missed .mark {
+  color: var(--seventh);
+}
+.practice-stage {
+  text-align: center;
+  padding: 10px 0 30px;
+}
+.practice-stage .sym.big {
+  margin: 4px 0 18px;
+}
+.practice-count {
+  font-size: 14px;
+  color: var(--muted);
+}
+.practice-keys {
+  font-size: 20px;
+  color: var(--muted);
+}
+.practice-keys b {
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.practice-feedback {
+  font-size: 17px;
+  margin-top: 14px;
+  min-height: 1.5em;
+  color: var(--muted);
+}
+.practice-feedback.ok {
+  color: var(--third);
+}
+.practice-feedback.good {
+  color: var(--root);
+  font-weight: 600;
+  font-size: 20px;
+}
+.practice-feedback.bad {
+  color: var(--wrong);
+}
+.practice-next {
+  margin-top: 18px;
+  font-size: 15px;
+  color: var(--faint);
+}
+.practice-next .sym {
+  font-size: 24px;
+  color: var(--muted);
+}
+.beat-bar {
+  width: min(420px, 80%);
+  height: 6px;
+  margin: 18px auto 0;
+  border-radius: 3px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.beat-bar span {
+  display: block;
+  height: 100%;
+  background: var(--root);
+  transform-origin: left;
+  animation: beat-fill linear forwards;
+}
+@keyframes beat-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.practice-done,
+.practice-empty {
+  text-align: center;
+  padding: 40px 0;
+}
+.practice-done h2,
+.practice-empty h2 {
+  font-weight: 400;
+  font-size: 34px;
+  margin-bottom: 12px;
+}
+.practice-done p,
+.practice-empty p {
+  color: var(--muted);
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+.practice-done .good {
+  color: var(--third);
+}
+.pill.big-link {
+  margin: 22px 0 0 10px;
+  padding: 12px 22px;
+  font-size: 16px;
 }

@@ -93,6 +93,23 @@ export class Synth {
     this.playChord([midi], 0.6, undefined, velocity);
   }
 
+  /** A short metronome click; accented on the first beat of the bar. */
+  click(accent = false): void {
+    if (this.suspended) return;
+    const ctx = this.context();
+    const t = ctx.currentTime + 0.005;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = accent ? 1760 : 1320;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(accent ? 0.35 : 0.2, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g).connect(this.master!);
+    o.start(t);
+    o.stop(t + 0.08);
+  }
+
   /** Stop previews and playback (not live notes). */
   stopScheduled(): void {
     if (!this.ctx) return;

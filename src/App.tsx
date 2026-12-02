@@ -47,6 +47,9 @@ import { closestVoicing, voiceMoves } from './theory/voicing';
 import { usePersistentState } from './usePersistentState';
 import { useSettledNotes } from './useSettledNotes';
 import { useUndoableState } from './useUndoableState';
+import { usePractice, type PracticeMode } from './usePractice';
+import { useTouch } from './useTouch';
+import { PracticeView } from './components/PracticeView';
 
 const isSize = (v: unknown): v is KeyboardSize => KEYBOARD_SIZES.includes(v as KeyboardSize);
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
@@ -68,8 +71,10 @@ interface Preview {
   reason?: string;
 }
 
-type View = 'explore' | 'progression';
-const isView = (v: unknown): v is View => v === 'explore' || v === 'progression';
+type View = 'explore' | 'progression' | 'practice';
+const isView = (v: unknown): v is View => v === 'explore' || v === 'progression' || v === 'practice';
+const isPracticeMode = (v: unknown): v is PracticeMode => v === 'own-pace' || v === 'in-time';
+const isPracticeBpm = (v: unknown): v is number => typeof v === 'number' && v >= 40 && v <= 200;
 const isItems = (v: unknown): v is ProgressionItem[] => Array.isArray(v) && v.every(isProgressionItem);
 const isSaved = (v: unknown): v is SavedProgression[] =>
   Array.isArray(v) && v.every((s) => typeof s?.name === 'string' && isItems(s?.items));
@@ -96,6 +101,7 @@ export function App() {
   const [style, setStyle] = usePersistentState<StyleId>('chordfinder.style', 'pop', isStyleId);
   const [simple, setSimple] = usePersistentState('chordfinder.beginner', true, isBool);
   const sound = useSynth();
+  const touch = useTouch();
   const player = usePlayer(items, bpm, loop);
 
   // ---- MIDI in ----
@@ -169,7 +175,7 @@ export function App() {
     });
     // Playing the previewed chord completes the preview.
     setPinned((p) => (p && sameChord(p.id, id) ? null : p));
-    if (recording)
+    if (recording && view !== 'practice')
       setItems((prev) =>
         appendChord(prev, { id: { rootPc: id.rootPc, type: id.type, bassPc: id.bassPc ?? null }, notes: [...settled] }),
       );
@@ -206,6 +212,34 @@ export function App() {
     colour(sounding);
     return map;
   }, [sounding, appNotes, key]);
+
+  // ---- practice ----
+  const [practiceMode, setPracticeMode] = usePersistentState<PracticeMode>(
+    'chordfinder.practiceMode',
+    'own-pace',
+    isPracticeMode,
+  );
+  const [practiceBpm, setPracticeBpm] = usePersistentState('chordfinder.practiceBpm', 60, isPracticeBpm);
+  const [practiceClicks, setPracticeClicks] = usePersistentState('chordfinder.practiceClicks', true, isBool);
+  const practice = usePractice({
+    items,
+    sounding,
+    settled,
+    active: view === 'practice',
+    mode: practiceMode,
+    bpm: practiceBpm,
+    setBpm: setPracticeBpm,
+    clicks: practiceClicks && sound.soundOn,
+    onHit: () => setClicked(new Set()),
+  });
+  const practiceGhost = useMemo(() => new Set(practice.targetNotes), [practice.targetNotes]);
+  // Right notes green, wrong notes red.
+  const practiceColours = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const n of practice.live?.correct ?? []) map.set(n, 'var(--third)');
+    for (const n of practice.live?.wrong ?? []) map.set(n, 'var(--wrong)');
+    return map;
+  }, [practice.live]);
 
   // ---- suggestions ----
   // Beginner mode swaps theory reasons for plain English.
@@ -359,6 +393,9 @@ export function App() {
               Progression{items.length > 0 && <span className="count">{items.length}</span>}
               {recording && <i className="rec-dot small" aria-label="recording" />}
             </button>
+            <button type="button" className={view === 'practice' ? 'active' : ''} onClick={() => setView('practice')}>
+              Practice
+            </button>
           </nav>
         }
       >
@@ -370,7 +407,23 @@ export function App() {
         <KeyPicker current={key} picked={pickedKey} source={guess ? 'detected' : 'default'} onPick={setPickedKey} />
       </StatusBar>
 
-      {view === 'progression' ? (
+      {view === 'practice' ? (
+        <PracticeView
+          items={items}
+          musicalKey={key}
+          practice={practice}
+          mode={practiceMode}
+          setMode={setPracticeMode}
+          bpm={practiceBpm}
+          setBpm={setPracticeBpm}
+          clicks={practiceClicks}
+          setClicks={setPracticeClicks}
+          onHear={audition}
+          onSurprise={surpriseMe}
+          onGoToProgression={() => setView('progression')}
+          touch={touch}
+        />
+      ) : view === 'progression' ? (
         <ProgressionView
           items={items}
           setItems={setItems}
@@ -487,8 +540,8 @@ export function App() {
         low={low}
         high={high}
         lit={lit}
-        colours={keyColours}
-        ghost={ghost}
+        colours={view === 'practice' ? practiceColours : keyColours}
+        ghost={view === 'practice' ? practiceGhost : ghost}
         label={spellMidi}
         onToggle={toggleClicked}
       />
