@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { describeBinding, type ButtonBinding } from '../midi/binding';
 import { ALL_INPUTS, type UseMidiResult } from '../midi/useMidi';
-import { KEYBOARD_SIZES, type KeyboardSize } from '../theory/keyboardLayout';
+import { KEYBOARD_SIZES, type KeyboardChoice, type KeyboardSize } from '../theory/keyboardLayout';
 
 interface StatusBarProps {
   midi: UseMidiResult;
-  size: KeyboardSize;
-  onSize: (size: KeyboardSize) => void;
+  size: KeyboardChoice;
+  onSize: (size: KeyboardChoice) => void;
   useSustain: boolean;
   onSustain: (on: boolean) => void;
   /** Learning the keyboard's record button. */
@@ -100,7 +100,11 @@ export function StatusBar({ midi, size, onSize, useSustain, onSustain, recordBut
             )}
             <label className="menu-row">
               On-screen keys
-              <select value={size} onChange={(e) => onSize(Number(e.target.value) as KeyboardSize)}>
+              <select
+                value={size}
+                onChange={(e) => onSize(e.target.value === 'auto' ? 'auto' : (Number(e.target.value) as KeyboardSize))}
+              >
+                <option value="auto">Fit the screen</option>
                 {KEYBOARD_SIZES.map((s) => (
                   <option key={s} value={s}>
                     {s} keys

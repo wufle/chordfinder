@@ -45,12 +45,10 @@ export function useSynth() {
       synth.unlock();
       setSuspended(synth.suspended);
     };
-    window.addEventListener('pointerdown', unlock, true);
-    window.addEventListener('keydown', unlock, true);
-    return () => {
-      window.removeEventListener('pointerdown', unlock, true);
-      window.removeEventListener('keydown', unlock, true);
-    };
+    // iPhones and iPads only allow audio from some gestures (touchend, click), so listen to all.
+    const events = ['pointerdown', 'touchend', 'click', 'keydown'] as const;
+    events.forEach((e) => window.addEventListener(e, unlock, true));
+    return () => events.forEach((e) => window.removeEventListener(e, unlock, true));
   }, [soundOn]);
 
   return { soundOn, setSoundOn, volume, setVolume, voice, setVoice, suspended };

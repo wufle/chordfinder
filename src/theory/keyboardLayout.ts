@@ -56,3 +56,37 @@ export function layoutKeyboard(low: number, high: number): KeyLayout[] {
   }
   return keys;
 }
+
+export type KeyboardChoice = KeyboardSize | 'auto';
+
+/** Lowest and highest notes on an 88-key piano. */
+const PIANO_LOW = 21;
+const PIANO_HIGH = 108;
+
+/** Number of keys that fit comfortably at a given screen width. */
+export function autoSize(width: number): KeyboardSize {
+  if (width >= 1100) return 61;
+  if (width >= 800) return 49;
+  if (width >= 560) return 37;
+  return 25;
+}
+
+/**
+ * The on-screen range: the chosen size (or one that fits the screen), moved by
+ * `shift` octaves. Small automatic keyboards centre on the chord area (F3–F5).
+ */
+export function visibleRange(
+  choice: KeyboardChoice,
+  width: number,
+  shift: number,
+): { low: number; high: number; size: KeyboardSize; canShiftDown: boolean; canShiftUp: boolean } {
+  const size = choice === 'auto' ? autoSize(width) : choice;
+  const base = choice === 'auto' && size === 25 ? { low: 53, high: 77 } : KEYBOARD_RANGES[size];
+  // Clamp the shift so the range stays on the piano.
+  const maxDown = Math.floor((base.low - PIANO_LOW) / 12);
+  const maxUp = Math.floor((PIANO_HIGH - base.high) / 12);
+  const octaves = Math.max(-maxDown, Math.min(maxUp, shift));
+  const low = base.low + octaves * 12;
+  const high = base.high + octaves * 12;
+  return { low, high, size, canShiftDown: low - 12 >= PIANO_LOW, canShiftUp: high + 12 <= PIANO_HIGH };
+}

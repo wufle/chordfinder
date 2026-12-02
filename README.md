@@ -29,6 +29,10 @@ Browsers keep audio muted until you click or press a key on the page, so click o
 
 - **Explore:** the chord you're holding, set lead-sheet style with each tone coloured, plus 6–8 suggestions for what comes next. Each suggestion has a Roman numeral and a reason. Hover or click a suggestion (or a cell on the circle of fifths) to see the closest voicing as dashed keys.
 - **Progression:** every chord you play is recorded. Replay at any tempo, loop it, drag to reorder, save to the browser, export as MIDI or copy as chord text.
+- **Practice:** play along with your progression. The keys to press are shown as dashed outlines and the app waits for you (or keeps a beat in "In time" mode, speeding up after each perfect round).
+- **Share:** "Share link" copies a link that opens your progression for anyone.
 - **Key:** detected from what you play, or pick one from the menu at the top right.
+- **Phones and tablets:** works by tapping the on-screen keys (iPhone and iPad can't read a MIDI keyboard). The keyboard docks at the bottom with ◀ ▶ to move octaves. On iPhone, turn the silent switch off to hear sound.
+- **Record button:** in the keyboard menu, *Learn* lets your keyboard's record button turn recording on and off.
 
 Music logic lives in `src/theory/` as plain TypeScript with unit tests (`npm test`).

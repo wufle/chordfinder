@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KEYBOARD_RANGES, KEYBOARD_SIZES, layoutKeyboard } from './keyboardLayout';
+import { autoSize, KEYBOARD_RANGES, KEYBOARD_SIZES, layoutKeyboard, visibleRange } from './keyboardLayout';
 import { isBlack, noteNameWithOctave } from './notes';
 
 describe('layoutKeyboard', () => {
@@ -43,5 +43,29 @@ describe('note names', () => {
   it('names middle C as C4', () => {
     expect(noteNameWithOctave(60)).toBe('C4');
     expect(noteNameWithOctave(61)).toBe('C♯4');
+  });
+});
+
+describe('visibleRange', () => {
+  it('picks a size that fits the screen', () => {
+    expect(autoSize(1280)).toBe(61);
+    expect(autoSize(820)).toBe(49);
+    expect(autoSize(600)).toBe(37);
+    expect(autoSize(390)).toBe(25);
+  });
+
+  it('centres a small automatic keyboard on the chord area (F3–F5)', () => {
+    expect(visibleRange('auto', 390, 0)).toMatchObject({ low: 53, high: 77, size: 25 });
+  });
+
+  it('uses a chosen size as is', () => {
+    expect(visibleRange(88, 390, 0)).toMatchObject({ low: 21, high: 108, canShiftDown: false, canShiftUp: false });
+  });
+
+  it('shifts by octaves and stays on the piano', () => {
+    expect(visibleRange(25, 1280, 1)).toMatchObject({ low: 60, high: 84 });
+    expect(visibleRange(25, 1280, -2)).toMatchObject({ low: 24, high: 48 });
+    expect(visibleRange(25, 1280, -9)).toMatchObject({ low: 24, high: 48, canShiftDown: false });
+    expect(visibleRange(25, 1280, 9)).toMatchObject({ low: 84, high: 108, canShiftUp: false });
   });
 });

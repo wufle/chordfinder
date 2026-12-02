@@ -30,7 +30,8 @@ import {
   spellPitchClass,
   type MusicalKey,
 } from './theory/key';
-import { KEYBOARD_RANGES, KEYBOARD_SIZES, type KeyboardSize } from './theory/keyboardLayout';
+import { KEYBOARD_SIZES, visibleRange, type KeyboardChoice, type KeyboardSize } from './theory/keyboardLayout';
+import { useWindowWidth } from './useWindowWidth';
 import { guessKey } from './theory/keyGuess';
 import { noteNameWithOctave, pitchClass } from './theory/notes';
 import {
@@ -54,7 +55,8 @@ import { usePractice, type PracticeMode } from './usePractice';
 import { useTouch } from './useTouch';
 import { PracticeView } from './components/PracticeView';
 
-const isSize = (v: unknown): v is KeyboardSize => KEYBOARD_SIZES.includes(v as KeyboardSize);
+const isSize = (v: unknown): v is KeyboardChoice => v === 'auto' || KEYBOARD_SIZES.includes(v as KeyboardSize);
+const isShift = (v: unknown): v is number => Number.isInteger(v) && Math.abs(v as number) <= 7;
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 const isKeyOrNull = (v: unknown): v is MusicalKey | null => {
   if (v === null) return true;
@@ -84,7 +86,9 @@ const isSaved = (v: unknown): v is SavedProgression[] =>
 const isBpm = (v: unknown): v is number => typeof v === 'number' && v >= 40 && v <= 220;
 
 export function App() {
-  const [size, setSize] = usePersistentState<KeyboardSize>('chordfinder.size', 61, isSize);
+  const [size, setSize] = usePersistentState<KeyboardChoice>('chordfinder.size', 'auto', isSize);
+  const [octaveShift, setOctaveShift] = usePersistentState('chordfinder.octave', 0, isShift);
+  const width = useWindowWidth();
   const [useSustain, setUseSustain] = usePersistentState('chordfinder.sustain', true, isBool);
   const [pickedKey, setPickedKey] = usePersistentState<MusicalKey | null>('chordfinder.key', null, isKeyOrNull);
   const [held, setHeld] = useState(EMPTY_HELD);
@@ -453,11 +457,12 @@ export function App() {
   const beginnerTip = preview
     ? `The dashed keys show where your fingers go. Play them to hear ${previewName?.text ?? 'it'}.`
     : top
-      ? `Not sure? Try ${top.text}. Hover it to see which keys to press, then play it.`
+      ? `Not sure? Try ${top.text}. ${touch ? 'Tap' : 'Hover over'} it to see which keys to press, then play it.`
       : 'Tip: press three or more keys at once to make a chord. Try C, E and G together.';
 
   const lit = useMemo(() => new Set([...sounding, ...appNotes]), [sounding, appNotes]);
-  const { low, high } = KEYBOARD_RANGES[size];
+  const range = visibleRange(size, width, octaveShift);
+  const { low, high } = range;
   const outOfRange = [...lit].filter((n) => n < low || n > high);
   const spellMidi = (n: number) => prettyAccidentals(spellPitchClass(n, key));
   const selectedText = pinned ? formatChord(pinned.id, key).text : null;
@@ -604,64 +609,91 @@ export function App() {
         </main>
       )}
 
-      <div className="kb-legend">
-        {view === 'explore' && preview && previewName ? (
-          <>
-            <span>
-              <i className="dot" style={{ background: 'var(--root)' }} />
-              Holding now
-            </span>
-            <span>
-              <i className="dot dashed" />
-              Play next
-            </span>
-            <span>
-              <i className="dot keep" />
-              Keep holding
-            </span>
-            <span className="right">
-              Play {previewName.text} {recording ? 'to add it to your progression' : 'to move on'}
-              {pinned ? ' · Esc to close' : ''}
-            </span>
-          </>
-        ) : (
-          <>
-            {playingItem && (
-              <span className="now-playing">
-                <svg width="10" height="12" aria-hidden="true">
-                  <path d="M1 1L9 6L1 11Z" fill="currentColor" />
-                </svg>
-                Playing <b>{formatChord(playingItem.id, key).text}</b>
-                <span className="muted-inline">
-                  {' '}
-                  {player.step! + 1} of {items.length} · {appNotes.map(spellMidi).join(' ')}
+      <div className="kb-dock">
+        <div className="kb-legend">
+          {view === 'explore' && preview && previewName ? (
+            <>
+              <span>
+                <i className="dot" style={{ background: 'var(--root)' }} />
+                Holding now
+              </span>
+              <span>
+                <i className="dot dashed" />
+                Play next
+              </span>
+              <span>
+                <i className="dot keep" />
+                Keep holding
+              </span>
+              <span className="right">
+                Play {previewName.text} {recording ? 'to add it to your progression' : 'to move on'}
+                {pinned ? ' · Esc to close' : ''}
+              </span>
+            </>
+          ) : (
+            <>
+              {playingItem && (
+                <span className="now-playing">
+                  <svg width="10" height="12" aria-hidden="true">
+                    <path d="M1 1L9 6L1 11Z" fill="currentColor" />
+                  </svg>
+                  Playing <b>{formatChord(playingItem.id, key).text}</b>
+                  <span className="muted-inline">
+                    {' '}
+                    {player.step! + 1} of {items.length} · {appNotes.map(spellMidi).join(' ')}
+                  </span>
                 </span>
-              </span>
-            )}
-            {outOfRange.length > 0 && (
-              <span className="warn">
-                {outOfRange.map(noteNameWithOctave).join(', ')} {outOfRange.length === 1 ? 'is' : 'are'} outside the{' '}
-                {size}-key range. Pick a bigger keyboard size above.
-              </span>
-            )}
-            {clicked.size > 0 && (
-              <button type="button" className="pill button right" onClick={() => setClicked(new Set())}>
-                Clear clicked notes
+              )}
+              {outOfRange.length > 0 && (
+                <span className="warn">
+                  {outOfRange.map(noteNameWithOctave).join(', ')} {outOfRange.length === 1 ? 'is' : 'are'} off screen.
+                  Use the ◀ ▶ arrows to move the keyboard.
+                </span>
+              )}
+              {clicked.size > 0 && (
+                <button type="button" className="pill button right" onClick={() => setClicked(new Set())}>
+                  Clear clicked notes
+                </button>
+              )}
+            </>
+          )}
+          {range.size < 88 && (
+            <span className="octave-shift">
+              <button
+                type="button"
+                className="pill icon"
+                onClick={() => setOctaveShift(octaveShift - 1)}
+                disabled={!range.canShiftDown}
+                aria-label="Show lower keys"
+              >
+                ◀
               </button>
-            )}
-          </>
-        )}
-      </div>
+              <span className="muted-inline">
+                {noteNameWithOctave(low)}–{noteNameWithOctave(high)}
+              </span>
+              <button
+                type="button"
+                className="pill icon"
+                onClick={() => setOctaveShift(octaveShift + 1)}
+                disabled={!range.canShiftUp}
+                aria-label="Show higher keys"
+              >
+                ▶
+              </button>
+            </span>
+          )}
+        </div>
 
-      <Keyboard
-        low={low}
-        high={high}
-        lit={lit}
-        colours={view === 'practice' ? practiceColours : keyColours}
-        ghost={view === 'practice' ? practiceGhost : ghost}
-        label={spellMidi}
-        onToggle={toggleClicked}
-      />
+        <Keyboard
+          low={low}
+          high={high}
+          lit={lit}
+          colours={view === 'practice' ? practiceColours : keyColours}
+          ghost={view === 'practice' ? practiceGhost : ghost}
+          label={spellMidi}
+          onToggle={toggleClicked}
+        />
+      </div>
     </div>
   );
 }

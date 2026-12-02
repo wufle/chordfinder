@@ -521,14 +521,11 @@ body {
     gap: 36px;
   }
 }
-@media (max-width: 820px) {
+@media (max-width: 900px) {
+  /* Tablets: keep the wheel beside the chord, just smaller; drop the numeral column. */
   .stage {
-    grid-template-columns: 1fr;
-  }
-  .wheel-col {
-    position: static;
-    max-width: 340px;
-    margin: 0 auto;
+    grid-template-columns: 240px 1fr;
+    gap: 28px;
   }
   .next-row {
     grid-template-columns: 90px 1fr auto;
@@ -1205,4 +1202,171 @@ button.linkish {
   border-radius: 999px;
   font-size: 15px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* ---------- phones and tablets ---------- */
+.octave-shift {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.kb-legend .right + .octave-shift,
+.kb-legend .right ~ .octave-shift {
+  margin-left: 10px;
+}
+.pill.icon {
+  padding: 6px 12px;
+}
+button,
+.key {
+  touch-action: manipulation;
+}
+.contour-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1100px) {
+  .stage {
+    grid-template-columns: 300px 1fr;
+    gap: 32px;
+  }
+}
+
+/* Small screens and touch devices: keep the keyboard docked at the bottom. */
+@media (max-width: 820px), (hover: none) and (pointer: coarse) {
+  .kb-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    background: var(--bg);
+    padding-top: 8px;
+    margin: 0 -40px;
+    padding-left: 40px;
+    padding-right: 40px;
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -12px 24px rgba(0, 0, 0, 0.35);
+  }
+  .kb-legend {
+    min-height: 0;
+    margin-bottom: 8px;
+    gap: 10px 16px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 700px) {
+  .app {
+    padding: 14px 16px 0;
+  }
+  .kb-dock {
+    margin: 0 -16px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .bar {
+    margin-bottom: 18px;
+    gap: 10px;
+  }
+  .bar-left {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tabs {
+    width: 100%;
+  }
+  .tabs button {
+    flex: 1;
+    justify-content: center;
+    padding: 8px 6px;
+  }
+  .status {
+    gap: 8px;
+  }
+  .status .pill {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .pill.sound input[type='range'] {
+    display: none;
+  }
+  .stage {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .wheel-col {
+    order: 2;
+    position: static;
+    max-width: 320px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .chord-header {
+    min-height: 0;
+  }
+  .sym.big {
+    font-size: clamp(72px, 24vw, 120px);
+  }
+  .tones {
+    gap: 8px 18px;
+    margin-bottom: 20px;
+  }
+  .next-row {
+    grid-template-columns: 78px 1fr auto;
+    padding: 10px 6px;
+    margin: 0 -6px;
+    width: calc(100% + 12px);
+  }
+  .next.simple .next-row {
+    grid-template-columns: 78px 1fr auto;
+  }
+  .row-sym {
+    font-size: 26px;
+  }
+  .why {
+    font-size: 14px;
+  }
+  .chip {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  .kb {
+    height: 150px;
+  }
+  .contour {
+    min-width: 680px;
+  }
+  .prog-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .prog-controls .pill {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .try-row .try-why {
+    display: none;
+  }
+  .practice-keys {
+    font-size: 17px;
+  }
+  .preview-syms {
+    gap: 18px;
+  }
+  .preview-syms .arrow {
+    width: 40px;
+  }
+  .menu-panel {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    top: auto;
+    width: auto;
+  }
+  .share-banner {
+    font-size: 14px;
+  }
 }

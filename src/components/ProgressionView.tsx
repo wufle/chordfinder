@@ -311,13 +311,15 @@ export function ProgressionView(props: ProgressionViewProps) {
             onRemove={(i) => setItems(removeItem(items, i))}
             onMove={(from, to) => setItems(moveItem(items, from, to))}
           />
-          <Contour
-            chords={items.map((i) => i.id)}
-            musicalKey={musicalKey}
-            step={player.step}
-            next={nextUp[0]?.id ?? null}
-            simple={simple}
-          />
+          <div className="contour-scroll">
+            <Contour
+              chords={items.map((i) => i.id)}
+              musicalKey={musicalKey}
+              step={player.step}
+              next={nextUp[0]?.id ?? null}
+              simple={simple}
+            />
+          </div>
         </>
       )}
 

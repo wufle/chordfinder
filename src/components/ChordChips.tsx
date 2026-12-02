@@ -4,6 +4,7 @@ import type { MusicalKey } from '../theory/key';
 import type { ProgressionItem } from '../theory/progression';
 import { ChordSymbol } from './ChordSymbol';
 import { insertionPoint, isNoMove, targetIndex } from './sortable';
+import { useTouch } from '../useTouch';
 
 interface ChordChipsProps {
   items: readonly ProgressionItem[];
@@ -36,6 +37,7 @@ export function ChordChips({ items, musicalKey, playing, onAudition, onRemove, o
   const list = useRef<HTMLOListElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const suppressClick = useRef(false);
+  const touch = useTouch();
 
   const chipBoxes = () =>
     [...(list.current?.querySelectorAll<HTMLElement>('li.chip-chord') ?? [])].map((el) => el.getBoundingClientRect());
@@ -130,7 +132,7 @@ export function ChordChips({ items, musicalKey, playing, onAudition, onRemove, o
           </span>
         </div>
       )}
-      <p className="chips-hint">Click a chord to hear it. Drag chords to change the order.</p>
+      <p className="chips-hint">{touch ? 'Tap' : 'Click'} a chord to hear it. Drag chords to change the order.</p>
     </>
   );
 }
