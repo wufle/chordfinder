@@ -900,3 +900,42 @@ button.pill:disabled {
   color: var(--third);
   line-height: 1.45;
 }
+
+/* ---------- drag to reorder ---------- */
+.chip-chord {
+  touch-action: none;
+  user-select: none;
+}
+.chips.sorting,
+.chips.sorting * {
+  cursor: grabbing;
+}
+.chip-chord.dragging {
+  opacity: 0.3;
+}
+.drop-marker {
+  width: 4px;
+  margin-right: -10px; /* cancel the flex gap so chips don't shift */
+  margin-left: -7px;
+  align-self: stretch;
+  margin-top: -5px;
+  margin-bottom: -5px;
+  border-radius: 2px;
+  background: var(--root);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--root) 60%, transparent);
+}
+.chip-ghost {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  border-color: var(--root);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  transform: rotate(-2deg);
+  padding-right: 14px;
+  opacity: 0.85;
+}
+.chips-hint {
+  font-size: 13px;
+  color: var(--faint);
+  margin: -8px 0 14px;
+}

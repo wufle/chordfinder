@@ -10,6 +10,7 @@ import {
   type SavedProgression,
 } from '../theory/progression';
 import type { Suggestion } from '../theory/suggest';
+import { ChordChips } from './ChordChips';
 import { ChordSymbol } from './ChordSymbol';
 import { Contour } from './Contour';
 
@@ -68,7 +69,6 @@ export function ProgressionView(props: ProgressionViewProps) {
     saved,
     setSaved,
   } = props;
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const text = progressionText(items, musicalKey);
   const last = items.at(-1);
@@ -256,38 +256,14 @@ export function ProgressionView(props: ProgressionViewProps) {
         </p>
       ) : (
         <>
-          <ol className="chips" aria-label="Chords in order. Drag to reorder.">
-            {items.map((item, i) => (
-              <li
-                key={`${i}-${item.id.rootPc}-${item.id.type}`}
-                className={`chip-chord${player.step === i ? ' playing' : ''}${dragFrom === i ? ' dragging' : ''}`}
-                draggable
-                onDragStart={(e) => {
-                  setDragFrom(i);
-                  e.dataTransfer.effectAllowed = 'move';
-                }}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (dragFrom !== null) setItems(moveItem(items, dragFrom, i));
-                  setDragFrom(null);
-                }}
-                onDragEnd={() => setDragFrom(null)}
-              >
-                <button type="button" className="chip-play" onClick={() => onAudition(item)} title="Hear this chord">
-                  <ChordSymbol name={formatChord(item.id, musicalKey)} />
-                </button>
-                <button
-                  type="button"
-                  className="chip-x"
-                  onClick={() => setItems(removeItem(items, i))}
-                  aria-label="Remove chord"
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ol>
+          <ChordChips
+            items={items}
+            musicalKey={musicalKey}
+            playing={player.step}
+            onAudition={onAudition}
+            onRemove={(i) => setItems(removeItem(items, i))}
+            onMove={(from, to) => setItems(moveItem(items, from, to))}
+          />
           <Contour
             chords={items.map((i) => i.id)}
             musicalKey={musicalKey}
