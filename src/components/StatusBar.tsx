@@ -7,6 +7,7 @@ interface StatusBarProps {
   onSize: (size: KeyboardSize) => void;
   useSustain: boolean;
   onSustain: (on: boolean) => void;
+  children?: React.ReactNode;
 }
 
 function statusText(midi: UseMidiResult): { text: string; tone: 'ok' | 'warn' | 'off' } {
@@ -26,7 +27,7 @@ function statusText(midi: UseMidiResult): { text: string; tone: 'ok' | 'warn' | 
   }
 }
 
-export function StatusBar({ midi, size, onSize, useSustain, onSustain }: StatusBarProps) {
+export function StatusBar({ midi, size, onSize, useSustain, onSustain, children }: StatusBarProps) {
   const { text, tone } = statusText(midi);
   return (
     <header className="bar">
@@ -65,6 +66,7 @@ export function StatusBar({ midi, size, onSize, useSustain, onSustain }: StatusB
           <input type="checkbox" checked={useSustain} onChange={(e) => onSustain(e.target.checked)} />
           Sustain pedal
         </label>
+        {children}
       </div>
     </header>
   );

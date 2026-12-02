@@ -9,23 +9,28 @@ interface KeyboardProps {
   lit: ReadonlySet<number>;
   /** Colour per lit note; defaults to the root colour. */
   colours?: ReadonlyMap<number, string>;
+  /** Preview: keys to play next, drawn as dashed outlines. */
+  ghost?: ReadonlySet<number>;
+  /** Labels per note (spelled for the key); falls back to sharps. */
+  label?: (midi: number) => string;
   /** Click fallback for playing without a MIDI device. */
   onToggle: (midi: number) => void;
 }
 
-export function Keyboard({ low, high, lit, colours, onToggle }: KeyboardProps) {
+export function Keyboard({ low, high, lit, colours, ghost, label = noteName, onToggle }: KeyboardProps) {
   const keys = useMemo(() => layoutKeyboard(low, high), [low, high]);
   const whites = keys.filter((k) => !k.black);
   const blacks = keys.filter((k) => k.black);
 
   const renderKey = (k: (typeof keys)[number]) => {
     const on = lit.has(k.midi);
+    const next = ghost?.has(k.midi) ?? false;
     const colour = colours?.get(k.midi) ?? 'var(--root)';
     return (
       <button
         key={k.midi}
         type="button"
-        className={`key ${k.black ? 'black' : 'white'}${on ? ' lit' : ''}`}
+        className={`key ${k.black ? 'black' : 'white'}${on ? ' lit' : ''}${next ? (on ? ' keep' : ' ghost') : ''}`}
         style={{
           left: `${k.left * 100}%`,
           width: `${k.width * 100}%`,
@@ -39,8 +44,8 @@ export function Keyboard({ low, high, lit, colours, onToggle }: KeyboardProps) {
           onToggle(k.midi);
         }}
       >
-        {on && <span className="lbl">{noteName(k.midi)}</span>}
-        {!on && !k.black && k.midi % 12 === 0 && <span className="lbl octave">{noteNameWithOctave(k.midi)}</span>}
+        {(on || next) && <span className="lbl">{label(k.midi)}</span>}
+        {!on && !next && !k.black && k.midi % 12 === 0 && <span className="lbl octave">{noteNameWithOctave(k.midi)}</span>}
       </button>
     );
   };
