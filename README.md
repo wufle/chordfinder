@@ -8,6 +8,8 @@ Play a chord on your MIDI keyboard and ChordFinder tells you what it is and wher
 - Suggests next chords on a circle of fifths, with the reason for each
 - Previews a suggestion on the keys before you play it
 
+**Try it: https://wufle.github.io/chordfinder/** (desktop Chrome or Edge; works without a keyboard too).
+
 Runs in desktop Chrome or Edge (Web MIDI). See [PLAN.md](PLAN.md) for the full plan and build phases.
 
 ## Getting started
