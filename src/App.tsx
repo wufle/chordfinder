@@ -35,6 +35,7 @@ import { noteNameWithOctave, pitchClass } from './theory/notes';
 import {
   appendChord,
   MAX_PROGRESSION,
+  progressionText,
   isProgressionItem,
   sameHarmony as sameChord,
   type ProgressionItem,
@@ -42,7 +43,8 @@ import {
 } from './theory/progression';
 import { isStyleId, type StyleId } from './theory/styles';
 import { suggestNext, type Suggestion } from './theory/suggest';
-import { surprise } from './theory/surprise';
+import { surprise, voiceProgression } from './theory/surprise';
+import { decodeShare, encodeShare, type SharedProgression } from './share';
 import { closestVoicing, voiceMoves } from './theory/voicing';
 import { usePersistentState } from './usePersistentState';
 import { useSettledNotes } from './useSettledNotes';
@@ -317,6 +319,49 @@ export function App() {
   // "Surprise me": add a good-sounding four-chord phrase and play it.
   const [surpriseNote, setSurpriseNote] = useState<string | null>(null);
   const lastSurprise = useRef<string | undefined>(undefined);
+  // ---- share links ----
+  const shareLink = async (): Promise<'shared' | 'copied' | 'failed'> => {
+    const hash = encodeShare({ chords: items.map((i) => i.id), key: pickedKey ?? key, style, bpm });
+    const url = `${location.origin}${location.pathname}#${hash}`;
+    const text = progressionText(items, key);
+    try {
+      if (touch && navigator.share) {
+        await navigator.share({ title: 'ChordFinder progression', text, url });
+        return 'shared';
+      }
+      await navigator.clipboard.writeText(url);
+      return 'copied';
+    } catch {
+      return 'failed';
+    }
+  };
+
+  // Opening a shared link: load it straight away if there's nothing to lose, else ask.
+  const [incoming, setIncoming] = useState<SharedProgression | null>(null);
+  const openShared = (shared: SharedProgression) => {
+    player.stop();
+    setItems(voiceProgression(shared.chords));
+    if (shared.key) setPickedKey(shared.key);
+    if (shared.style) setStyle(shared.style);
+    if (shared.bpm) setBpm(shared.bpm);
+    setView('progression');
+    setIncoming(null);
+  };
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  useEffect(() => {
+    const check = () => {
+      const shared = decodeShare(location.hash);
+      if (!shared) return;
+      window.history.replaceState(null, '', location.pathname + location.search);
+      if (itemsRef.current.length === 0) openShared(shared);
+      else setIncoming(shared);
+    };
+    check();
+    window.addEventListener('hashchange', check);
+    return () => window.removeEventListener('hashchange', check);
+  }, []); // run once; reads the latest items through a ref
+
   const surpriseMe = () => {
     const s = surprise(key, style, items.at(-1), Math.random, lastSurprise.current);
     lastSurprise.current = s.name;
@@ -374,6 +419,21 @@ export function App() {
 
   return (
     <div className="app">
+      {incoming && (
+        <div className="share-banner" role="dialog" aria-label="Shared progression">
+          <span>
+            Someone shared a progression with you:{' '}
+            <b>{incoming.chords.map((c) => formatChord(c, incoming.key ?? key).text).join(' ')}</b>
+          </span>
+          <button type="button" className="pill surprise" onClick={() => openShared(incoming)}>
+            Open it
+          </button>
+          <button type="button" className="pill" onClick={() => setIncoming(null)}>
+            No thanks
+          </button>
+          <span className="muted-inline small">Opening replaces your current progression (Undo brings it back).</span>
+        </div>
+      )}
       <StatusBar
         midi={midi}
         size={size}
@@ -437,6 +497,7 @@ export function App() {
           player={player}
           nextUp={nextUp}
           onSurprise={surpriseMe}
+          onShare={shareLink}
           surpriseNote={surpriseNote}
           simple={simple}
           onTry={tryNext}

@@ -29,6 +29,8 @@ interface ProgressionViewProps {
   nextUp: Suggestion[];
   onTry: (s: Suggestion) => void;
   onSurprise: () => void;
+  /** Share a link to this progression; resolves to what happened. */
+  onShare: () => Promise<'shared' | 'copied' | 'failed'>;
   /** What the last "Surprise me" added. */
   surpriseNote: string | null;
   /** Beginner mode: hide theory labels on the contour. */
@@ -69,6 +71,7 @@ export function ProgressionView(props: ProgressionViewProps) {
     undo,
     simple,
     onSurprise,
+    onShare,
     surpriseNote,
     onAudition,
     saved,
@@ -85,6 +88,12 @@ export function ProgressionView(props: ProgressionViewProps) {
       file.slice().buffer,
       'audio/midi',
     );
+  };
+  const [shareState, setShareState] = useState<'idle' | 'shared' | 'copied' | 'failed'>('idle');
+  const share = async () => {
+    const result = await onShare();
+    setShareState(result);
+    setTimeout(() => setShareState('idle'), 2500);
   };
   const copyText = async () => {
     try {
@@ -212,6 +221,21 @@ export function ProgressionView(props: ProgressionViewProps) {
           </label>
           <button type="button" className="pill" disabled={items.length === 0} onClick={exportMidi}>
             Export MIDI
+          </button>
+          <button
+            type="button"
+            className="pill"
+            disabled={items.length === 0}
+            onClick={() => void share()}
+            title="Copy a link that opens this progression"
+          >
+            {shareState === 'copied'
+              ? 'Link copied'
+              : shareState === 'shared'
+                ? 'Shared'
+                : shareState === 'failed'
+                  ? 'Couldn’t copy'
+                  : 'Share link'}
           </button>
           <button type="button" className="pill" disabled={items.length === 0} onClick={() => void copyText()}>
             {copied ? 'Copied' : 'Copy chords'}
