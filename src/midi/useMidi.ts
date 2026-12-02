@@ -16,9 +16,14 @@ export interface UseMidiResult {
   /** A device id, or ALL_INPUTS to listen to every connected input. */
   selectedId: string;
   select: (id: string) => void;
+  /** True when system-exclusive messages (e.g. MMC transport buttons) are received. */
+  sysex: boolean;
+  /** Ask the browser for system-exclusive access. */
+  enableSysex: () => void;
 }
 
 const STORAGE_KEY = 'chordfinder.midiDevice';
+const SYSEX_KEY = 'chordfinder.midiSysex';
 
 function readStored(): string {
   try {
@@ -51,27 +56,53 @@ export function useMidi(onMessage: (data: Uint8Array) => void): UseMidiResult {
   const onMessageRef = useRef(onMessage);
   onMessageRef.current = onMessage;
 
-  // Request access once.
+  // System-exclusive messages (needed for some transport buttons) need extra
+  // permission; once granted, ask for it again on later visits.
+  const [sysex, setSysex] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SYSEX_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  // Request access once (and again if system messages are switched on).
   useEffect(() => {
     if (!supported) return;
     let cancelled = false;
-    navigator.requestMIDIAccess({ sysex: false }).then(
-      (a) => {
-        if (cancelled) return;
-        setAccess(a);
-        setDevices(listInputs(a));
-        setStatus('ready');
-      },
-      (e: unknown) => {
-        if (cancelled) return;
-        setError(e instanceof Error ? e.message : String(e));
-        setStatus('denied');
-      },
-    );
+    const connect = (withSysex: boolean): Promise<void> =>
+      navigator.requestMIDIAccess({ sysex: withSysex }).then(
+        (a) => {
+          if (cancelled) return;
+          setAccess(a);
+          setDevices(listInputs(a));
+          setStatus('ready');
+        },
+        (e: unknown) => {
+          if (cancelled) return;
+          // Refused system messages: fall back to plain MIDI.
+          if (withSysex) {
+            setSysex(false);
+            return connect(false);
+          }
+          setError(e instanceof Error ? e.message : String(e));
+          setStatus('denied');
+        },
+      );
+    void connect(sysex);
     return () => {
       cancelled = true;
     };
-  }, [supported]);
+  }, [supported, sysex]);
+
+  const enableSysex = () => {
+    try {
+      localStorage.setItem(SYSEX_KEY, 'true');
+    } catch {
+      /* ignore */
+    }
+    setSysex(true);
+  };
 
   // Keep the device list current as keyboards are plugged and unplugged.
   useEffect(() => {
@@ -110,5 +141,5 @@ export function useMidi(onMessage: (data: Uint8Array) => void): UseMidiResult {
     }
   };
 
-  return { status, error, devices, selectedId: effectiveId, select };
+  return { status, error, devices, selectedId: effectiveId, select, sysex, enableSysex };
 }

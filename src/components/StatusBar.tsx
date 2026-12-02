@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { describeBinding, type ButtonBinding } from '../midi/binding';
 import { ALL_INPUTS, type UseMidiResult } from '../midi/useMidi';
 import { KEYBOARD_SIZES, type KeyboardSize } from '../theory/keyboardLayout';
 
@@ -8,6 +9,13 @@ interface StatusBarProps {
   onSize: (size: KeyboardSize) => void;
   useSustain: boolean;
   onSustain: (on: boolean) => void;
+  /** Learning the keyboard's record button. */
+  recordButton: {
+    binding: ButtonBinding | null;
+    learning: boolean;
+    setLearning: (on: boolean) => void;
+    forget: () => void;
+  };
   /** View switcher shown beside the brand. */
   nav?: React.ReactNode;
   children?: React.ReactNode;
@@ -40,7 +48,7 @@ function statusText(midi: UseMidiResult): { text: string; detail: string; tone: 
   }
 }
 
-export function StatusBar({ midi, size, onSize, useSustain, onSustain, nav, children }: StatusBarProps) {
+export function StatusBar({ midi, size, onSize, useSustain, onSustain, recordButton, nav, children }: StatusBarProps) {
   const { text, detail, tone } = statusText(midi);
   const menu = useRef<HTMLDetailsElement>(null);
 
@@ -100,6 +108,7 @@ export function StatusBar({ midi, size, onSize, useSustain, onSustain, nav, chil
                 ))}
               </select>
             </label>
+            <RecordButtonRow midi={midi} rb={recordButton} />
             <label className="menu-row">
               Sustain pedal
               <input type="checkbox" checked={useSustain} onChange={(e) => onSustain(e.target.checked)} />
@@ -109,5 +118,62 @@ export function StatusBar({ midi, size, onSize, useSustain, onSustain, nav, chil
         {children}
       </div>
     </header>
+  );
+}
+
+/** "Record button" setting: learn which message the keyboard's record button sends. */
+function RecordButtonRow({ midi, rb }: { midi: UseMidiResult; rb: StatusBarProps['recordButton'] }) {
+  const [waitedLong, setWaitedLong] = useState(false);
+  useEffect(() => {
+    setWaitedLong(false);
+    if (!rb.learning) return;
+    const t = setTimeout(() => setWaitedLong(true), 5000);
+    return () => clearTimeout(t);
+  }, [rb.learning]);
+
+  return (
+    <div className="menu-block">
+      <div className="menu-row">
+        Record button
+        {rb.learning ? (
+          <button type="button" className="mini" onClick={() => rb.setLearning(false)}>
+            Cancel
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="mini"
+            onClick={() => rb.setLearning(true)}
+            disabled={midi.devices.length === 0}
+            title={midi.devices.length === 0 ? 'Connect a MIDI keyboard first' : undefined}
+          >
+            {rb.binding ? 'Learn again' : 'Learn'}
+          </button>
+        )}
+      </div>
+      <p className="menu-detail">
+        {rb.learning
+          ? 'Press the record button on your keyboard now…'
+          : rb.binding
+            ? `${describeBinding(rb.binding)} turns recording on and off.`
+            : 'Use a button on your keyboard to turn recording on and off.'}
+        {!rb.learning && rb.binding && (
+          <>
+            {' '}
+            <button type="button" className="linkish" onClick={rb.forget}>
+              Forget
+            </button>
+          </>
+        )}
+      </p>
+      {rb.learning && waitedLong && !midi.sysex && (
+        <p className="menu-detail">
+          Nothing yet? Some keyboards send this button as a system message, which the browser needs permission for.{' '}
+          <button type="button" className="linkish" onClick={midi.enableSysex}>
+            Allow system messages
+          </button>
+        </p>
+      )}
+    </div>
   );
 }

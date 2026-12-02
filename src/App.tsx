@@ -14,6 +14,7 @@ import { StatusBar } from './components/StatusBar';
 import { SuggestionList } from './components/SuggestionList';
 import { cellKey, Wheel, type CellState } from './components/Wheel';
 import { useMidi } from './midi/useMidi';
+import { isBinding, learnFrom, matchButton, type ButtonBinding } from './midi/binding';
 import { chordPitchClasses, formatChord, type ChordId } from './theory/chordName';
 import { describeInKey, describeMoves, fifthsDistance } from './theory/describe';
 import { plainDescription, plainReason } from './theory/plain';
@@ -126,13 +127,57 @@ export function App() {
     for (const n of soundingNotes(prev)) if (!now.has(n)) synth.noteOff(n);
   }, []);
 
+  // ---- record button on the keyboard (MIDI learn) ----
+  const [recordButton, setRecordButton] = usePersistentState<ButtonBinding | null>(
+    'chordfinder.recordButton',
+    null,
+    isBinding,
+  );
+  const [learning, setLearning] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = (text: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast(text);
+    toastTimer.current = setTimeout(() => setToast(null), 1800);
+  };
+  const lastButtonPress = useRef(0);
+  const buttonRef = useRef({ learning, recordButton });
+  buttonRef.current = { learning, recordButton };
+  const toggleRecording = useCallback(() => {
+    setRecording((r) => {
+      showToast(r ? 'Recording paused' : 'Recording');
+      return !r;
+    });
+  }, []); // setters are stable
+
   const onMessage = useCallback(
     (data: Uint8Array) => {
+      const { learning: isLearning, recordButton: binding } = buttonRef.current;
+      if (isLearning) {
+        const learned = learnFrom(data);
+        if (learned) {
+          setRecordButton(learned);
+          setLearning(false);
+          showToast('Record button learned');
+          return;
+        }
+      } else if (binding) {
+        const hit = matchButton(binding, data);
+        // Momentary buttons send press then release; latching ones send "on" for one
+        // press and "off" for the next. A release with no recent press is a press too.
+        const now = performance.now();
+        if (hit === 'press' || (hit === 'release' && now - lastButtonPress.current > 1000)) {
+          if (hit === 'press') lastButtonPress.current = now;
+          toggleRecording();
+        }
+        if (hit) return;
+      }
       const next = applyMidiMessage(heldRef.current, data, { useSustain: sustainRef.current });
       const isNoteOn = ((data[0] ?? 0) & 0xf0) === 0x90 && (data[2] ?? 0) > 0;
       updateHeld(next, isNoteOn ? [data[1]!, data[2]!] : undefined);
     },
-    [updateHeld],
+    [updateHeld, toggleRecording],
   );
   const midi = useMidi(onMessage);
 
@@ -419,6 +464,11 @@ export function App() {
 
   return (
     <div className="app">
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
       {incoming && (
         <div className="share-banner" role="dialog" aria-label="Shared progression">
           <span>
@@ -440,6 +490,12 @@ export function App() {
         onSize={setSize}
         useSustain={useSustain}
         onSustain={onSustain}
+        recordButton={{
+          binding: recordButton,
+          learning,
+          setLearning,
+          forget: () => setRecordButton(null),
+        }}
         nav={
           <nav className="tabs" aria-label="View">
             <button type="button" className={view === 'explore' ? 'active' : ''} onClick={() => setView('explore')}>

@@ -1159,3 +1159,50 @@ button.pill:disabled {
 .muted-inline.small {
   font-size: 12px;
 }
+
+/* ---------- record button learn, toast ---------- */
+.menu-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+button.mini {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+button.mini:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button.linkish {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--root);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  background: var(--panel);
+  border: 1px solid var(--root);
+  color: var(--ink);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+}
