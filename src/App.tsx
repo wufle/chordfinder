@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { synth } from './audio/synth';
+import { usePlayer } from './audio/usePlayer';
+import { useSynth } from './audio/useSynth';
+import { ProgressionView } from './components/ProgressionView';
+import { SoundControl } from './components/SoundControl';
 import { ChordHeader } from './components/ChordHeader';
 import { KeyPicker } from './components/KeyPicker';
 import { Keyboard } from './components/Keyboard';
@@ -12,11 +17,26 @@ import { chordPitchClasses, formatChord, type ChordId } from './theory/chordName
 import { describeInKey, describeMoves, fifthsDistance } from './theory/describe';
 import { detectChord } from './theory/detect';
 import { chordQuality, romanNumeral, tonicPc } from './theory/harmony';
-import { applyMidiMessage, EMPTY_HELD, setPedal, soundingNotes } from './theory/heldNotes';
-import { DEFAULT_KEY, keyLabel, MAJOR_TONICS, MINOR_TONICS, prettyAccidentals, spellPitchClass, type MusicalKey } from './theory/key';
+import { applyMidiMessage, EMPTY_HELD, setPedal, soundingNotes, type HeldNotesState } from './theory/heldNotes';
+import {
+  DEFAULT_KEY,
+  keyLabel,
+  MAJOR_TONICS,
+  MINOR_TONICS,
+  prettyAccidentals,
+  spellPitchClass,
+  type MusicalKey,
+} from './theory/key';
 import { KEYBOARD_RANGES, KEYBOARD_SIZES, type KeyboardSize } from './theory/keyboardLayout';
 import { guessKey } from './theory/keyGuess';
 import { noteNameWithOctave, pitchClass } from './theory/notes';
+import {
+  appendChord,
+  isProgressionItem,
+  sameHarmony as sameChord,
+  type ProgressionItem,
+  type SavedProgression,
+} from './theory/progression';
 import { suggestNext, type Suggestion } from './theory/suggest';
 import { closestVoicing, voiceMoves } from './theory/voicing';
 import { usePersistentState } from './usePersistentState';
@@ -42,8 +62,12 @@ interface Preview {
   reason?: string;
 }
 
-const sameChord = (a: ChordId, b: ChordId) =>
-  pitchClass(a.rootPc) === pitchClass(b.rootPc) && chordQuality(a.type) === chordQuality(b.type);
+type View = 'explore' | 'progression';
+const isView = (v: unknown): v is View => v === 'explore' || v === 'progression';
+const isItems = (v: unknown): v is ProgressionItem[] => Array.isArray(v) && v.every(isProgressionItem);
+const isSaved = (v: unknown): v is SavedProgression[] =>
+  Array.isArray(v) && v.every((s) => typeof s?.name === 'string' && isItems(s?.items));
+const isBpm = (v: unknown): v is number => typeof v === 'number' && v >= 40 && v <= 220;
 
 export function App() {
   const [size, setSize] = usePersistentState<KeyboardSize>('chordfinder.size', 61, isSize);
@@ -55,27 +79,62 @@ export function App() {
   const [lastChordNotes, setLastChordNotes] = useState<readonly number[]>([]);
   const [hovered, setHovered] = useState<Preview | null>(null);
   const [pinned, setPinned] = useState<Preview | null>(null);
+  const [view, setView] = usePersistentState<View>('chordfinder.view', 'explore', isView);
+  const [items, setItems] = usePersistentState<ProgressionItem[]>('chordfinder.progression', [], isItems);
+  const [saved, setSaved] = usePersistentState<SavedProgression[]>('chordfinder.saved', [], isSaved);
+  const [recording, setRecording] = usePersistentState('chordfinder.recording', true, isBool);
+  const [bpm, setBpm] = usePersistentState('chordfinder.bpm', 90, isBpm);
+  const [loop, setLoop] = usePersistentState('chordfinder.loop', true, isBool);
+  const sound = useSynth();
+  const player = usePlayer(items, bpm, loop);
 
   // ---- MIDI in ----
+  // Held notes live in a ref too, so the synth can react within the MIDI event
+  // instead of waiting for React to render.
+  const heldRef = useRef<HeldNotesState>(EMPTY_HELD);
   const sustainRef = useRef(useSustain);
   sustainRef.current = useSustain;
-  const onMessage = useCallback((data: Uint8Array) => {
-    setHeld((s) => applyMidiMessage(s, data, { useSustain: sustainRef.current }));
+  const soundRef = useRef(sound.soundOn);
+  soundRef.current = sound.soundOn;
+
+  const updateHeld = useCallback((next: HeldNotesState, noteOn?: [number, number]) => {
+    const prev = heldRef.current;
+    if (next === prev) return;
+    heldRef.current = next;
+    setHeld(next);
+    if (!soundRef.current) return;
+    if (noteOn) synth.noteOn(noteOn[0], noteOn[1]);
+    const now = new Set(soundingNotes(next));
+    for (const n of soundingNotes(prev)) if (!now.has(n)) synth.noteOff(n);
   }, []);
+
+  const onMessage = useCallback(
+    (data: Uint8Array) => {
+      const next = applyMidiMessage(heldRef.current, data, { useSustain: sustainRef.current });
+      const isNoteOn = ((data[0] ?? 0) & 0xf0) === 0x90 && (data[2] ?? 0) > 0;
+      updateHeld(next, isNoteOn ? [data[1]!, data[2]!] : undefined);
+    },
+    [updateHeld],
+  );
   const midi = useMidi(onMessage);
 
   const onSustain = (on: boolean) => {
     setUseSustain(on);
-    if (!on) setHeld((s) => setPedal(s, false));
+    if (!on) updateHeld(setPedal(heldRef.current, false));
   };
 
-  const toggleClicked = (note: number) =>
+  const toggleClicked = (note: number) => {
+    if (!clicked.has(note) && sound.soundOn) {
+      synth.unlock();
+      synth.pluck(note);
+    }
     setClicked((prev) => {
       const next = new Set(prev);
       if (next.has(note)) next.delete(note);
       else next.add(note);
       return next;
     });
+  };
 
   const sounding = useMemo(
     () => [...new Set([...soundingNotes(held), ...clicked])].sort((a, b) => a - b),
@@ -100,6 +159,10 @@ export function App() {
     });
     // Playing the previewed chord completes the preview.
     setPinned((p) => (p && sameChord(p.id, id) ? null : p));
+    if (recording)
+      setItems((prev) =>
+        appendChord(prev, { id: { rootPc: id.rootPc, type: id.type, bassPc: id.bassPc ?? null }, notes: [...settled] }),
+      );
     // Record once per settled chord, not when the key (and so the spelling) changes.
   }, [settled]);
 
@@ -146,11 +209,35 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const pickSuggestion = (s: Suggestion) =>
-    setPinned((p) => (p && sameChord(p.id, s.id) && p.id.type === s.id.type ? null : { id: s.id, reason: s.reason }));
+  const audition = (notes: readonly number[]) => {
+    if (!sound.soundOn) return;
+    synth.unlock();
+    synth.stopScheduled();
+    synth.playChord(notes);
+  };
+  const pickSuggestion = (s: Suggestion) => {
+    const unpin = pinned && sameChord(pinned.id, s.id) && pinned.id.type === s.id.type;
+    setPinned(unpin ? null : { id: s.id, reason: s.reason });
+    if (!unpin) audition(closestVoicing(voicingBasis, chordPitchClasses(s.id)));
+  };
   const pickWheel = (id: ChordId) => {
     const fromList = suggestions.find((s) => sameChord(s.id, id));
+    const target = fromList?.id ?? id;
     setPinned(fromList ? { id: fromList.id, reason: fromList.reason } : { id });
+    audition(closestVoicing(voicingBasis, chordPitchClasses(target)));
+  };
+
+  // ---- progression ----
+  const lastItem = items.at(-1);
+  const lastItemId = lastItem ? `${lastItem.id.rootPc}:${lastItem.id.type}` : '';
+  const nextUp = useMemo(
+    () => (lastItem ? suggestNext(lastItem.id, key) : []),
+    [lastItemId, key], // identity of the last chord is root + type
+  );
+  const tryNext = (s: Suggestion) => {
+    const notes = closestVoicing(lastItem?.notes ?? [], chordPitchClasses(s.id));
+    setItems((prev) => appendChord(prev, { id: s.id, notes }));
+    audition(notes);
   };
 
   // ---- wheel ----
@@ -173,7 +260,10 @@ export function App() {
   const previewName = preview ? formatChord(preview.id, key) : null;
   const centre: [string, string] =
     preview && current
-      ? [`${current.name.text} to ${previewName!.text}`, STEP_WORDS[fifthsDistance(current.id.rootPc, preview.id.rootPc)]!]
+      ? [
+          `${current.name.text} to ${previewName!.text}`,
+          STEP_WORDS[fifthsDistance(current.id.rootPc, preview.id.rootPc)]!,
+        ]
       : ['Key of', keyLabel(key)];
 
   const lit = useMemo(() => new Set(sounding), [sounding]);
@@ -184,41 +274,87 @@ export function App() {
 
   return (
     <div className="app">
-      <StatusBar midi={midi} size={size} onSize={setSize} useSustain={useSustain} onSustain={onSustain}>
+      <StatusBar
+        midi={midi}
+        size={size}
+        onSize={setSize}
+        useSustain={useSustain}
+        onSustain={onSustain}
+        nav={
+          <nav className="tabs" aria-label="View">
+            <button type="button" className={view === 'explore' ? 'active' : ''} onClick={() => setView('explore')}>
+              Explore
+            </button>
+            <button
+              type="button"
+              className={view === 'progression' ? 'active' : ''}
+              onClick={() => setView('progression')}
+            >
+              Progression{items.length > 0 && <span className="count">{items.length}</span>}
+              {recording && <i className="rec-dot small" aria-label="recording" />}
+            </button>
+          </nav>
+        }
+      >
+        <SoundControl sound={sound} />
         <KeyPicker current={key} picked={pickedKey} source={guess ? 'detected' : 'default'} onPick={setPickedKey} />
       </StatusBar>
 
-      <main className="stage">
-        <div className="wheel-col">
-          <Wheel musicalKey={key} states={wheelStates} centre={centre} size={400} onPick={pickWheel} />
-        </div>
-        <div className="info">
-          {preview && previewName ? (
-            <PreviewHeader
-              from={current?.name ?? null}
-              to={previewName}
-              reason={preview.reason ?? describeInKey(key, preview.id)}
-              moves={voicingBasis.length > 0 ? describeMoves(voiceMoves(voicingBasis, previewNotes), key) : []}
-            />
-          ) : (
-            <ChordHeader detection={shown} musicalKey={key} live={live} />
-          )}
-          <div className="next-label">
-            Where to go next
-            {current && <span className="roman-current">{romanNumeral(key, current.id)} in {keyLabel(key)}</span>}
+      {view === 'progression' ? (
+        <ProgressionView
+          items={items}
+          setItems={setItems}
+          musicalKey={key}
+          recording={recording}
+          setRecording={setRecording}
+          bpm={bpm}
+          setBpm={setBpm}
+          loop={loop}
+          setLoop={setLoop}
+          player={player}
+          nextUp={nextUp}
+          onTry={tryNext}
+          onAudition={(item) => audition(item.notes)}
+          saved={saved}
+          setSaved={setSaved}
+        />
+      ) : (
+        <main className="stage">
+          <div className="wheel-col">
+            <Wheel musicalKey={key} states={wheelStates} centre={centre} size={400} onPick={pickWheel} />
           </div>
-          <SuggestionList
-            suggestions={suggestions}
-            musicalKey={key}
-            selected={selectedText}
-            onHover={(s) => setHovered(s ? { id: s.id, reason: s.reason } : null)}
-            onSelect={pickSuggestion}
-          />
-        </div>
-      </main>
+          <div className="info">
+            {preview && previewName ? (
+              <PreviewHeader
+                from={current?.name ?? null}
+                to={previewName}
+                reason={preview.reason ?? describeInKey(key, preview.id)}
+                moves={voicingBasis.length > 0 ? describeMoves(voiceMoves(voicingBasis, previewNotes), key) : []}
+              />
+            ) : (
+              <ChordHeader detection={shown} musicalKey={key} live={live} />
+            )}
+            <div className="next-label">
+              Where to go next
+              {current && (
+                <span className="roman-current">
+                  {romanNumeral(key, current.id)} in {keyLabel(key)}
+                </span>
+              )}
+            </div>
+            <SuggestionList
+              suggestions={suggestions}
+              musicalKey={key}
+              selected={selectedText}
+              onHover={(s) => setHovered(s ? { id: s.id, reason: s.reason } : null)}
+              onSelect={pickSuggestion}
+            />
+          </div>
+        </main>
+      )}
 
       <div className="kb-legend">
-        {preview && previewName ? (
+        {view === 'explore' && preview && previewName ? (
           <>
             <span>
               <i className="dot" style={{ background: 'var(--root)' }} />
@@ -233,7 +369,8 @@ export function App() {
               Keep holding
             </span>
             <span className="right">
-              Play {previewName.text} to move on{pinned ? ' · Esc to close' : ''}
+              Play {previewName.text} {recording ? 'to add it to your progression' : 'to move on'}
+              {pinned ? ' · Esc to close' : ''}
             </span>
           </>
         ) : (
@@ -253,8 +390,15 @@ export function App() {
         )}
       </div>
 
-      <Keyboard low={low} high={high} lit={lit} colours={keyColours} ghost={ghost} label={spellMidi} onToggle={toggleClicked} />
+      <Keyboard
+        low={low}
+        high={high}
+        lit={lit}
+        colours={keyColours}
+        ghost={ghost}
+        label={spellMidi}
+        onToggle={toggleClicked}
+      />
     </div>
   );
 }
-

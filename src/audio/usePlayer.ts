@@ -1,0 +1,44 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ProgressionItem } from '../theory/progression';
+import { synth } from './synth';
+
+/** Plays a progression one chord per bar (4 beats) at `bpm`, optionally looping. */
+export function usePlayer(items: readonly ProgressionItem[], bpm: number, loop: boolean) {
+  const [step, setStep] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const state = useRef({ items, bpm, loop });
+  state.current = { items, bpm, loop };
+
+  const stop = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    synth.stopScheduled();
+    setStep(null);
+  }, []);
+
+  const play = useCallback(
+    (from = 0) => {
+      stop();
+      synth.unlock();
+      let i = from;
+      const tick = () => {
+        const { items: list, bpm: tempo, loop: looping } = state.current;
+        if (i >= list.length) {
+          if (!looping || list.length === 0) return stop();
+          i = 0;
+        }
+        const bar = (60 / tempo) * 4;
+        synth.playChord(list[i]!.notes, bar * 0.92);
+        setStep(i);
+        i++;
+        timer.current = setTimeout(tick, bar * 1000);
+      };
+      tick();
+    },
+    [stop],
+  );
+
+  useEffect(() => stop, [stop]);
+
+  return { playing: step !== null, step, play, stop };
+}

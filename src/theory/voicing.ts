@@ -38,7 +38,9 @@ export function closestVoicing(held: readonly number[], pcs: readonly number[]):
     // Root position around middle C.
     const root = pitchClass(pcs[0]!);
     const ordered = [root, ...pcs.map(pitchClass).filter((pc) => pc !== root)];
-    return inversions(ordered, DEFAULT_CENTRE).find((v) => pitchClass(v[0]!) === root && v[0]! >= 55 && v[0]! < 67) ?? [];
+    return (
+      inversions(ordered, DEFAULT_CENTRE).find((v) => pitchClass(v[0]!) === root && v[0]! >= 55 && v[0]! < 67) ?? []
+    );
   }
   const low = Math.min(...held);
   let best: number[] = [];

@@ -7,6 +7,8 @@ interface StatusBarProps {
   onSize: (size: KeyboardSize) => void;
   useSustain: boolean;
   onSustain: (on: boolean) => void;
+  /** View switcher shown beside the brand. */
+  nav?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -19,7 +21,8 @@ function statusText(midi: UseMidiResult): { text: string; tone: 'ok' | 'warn' | 
     case 'denied':
       return { text: 'MIDI access blocked. Allow it in site settings, or click the keys', tone: 'warn' };
     case 'ready':
-      if (midi.devices.length === 0) return { text: 'No MIDI keyboard found. Plug one in, or click the keys', tone: 'off' };
+      if (midi.devices.length === 0)
+        return { text: 'No MIDI keyboard found. Plug one in, or click the keys', tone: 'off' };
       return {
         text: midi.devices.length === 1 ? 'MIDI keyboard connected' : `${midi.devices.length} MIDI inputs connected`,
         tone: 'ok',
@@ -27,12 +30,15 @@ function statusText(midi: UseMidiResult): { text: string; tone: 'ok' | 'warn' | 
   }
 }
 
-export function StatusBar({ midi, size, onSize, useSustain, onSustain, children }: StatusBarProps) {
+export function StatusBar({ midi, size, onSize, useSustain, onSustain, nav, children }: StatusBarProps) {
   const { text, tone } = statusText(midi);
   return (
     <header className="bar">
-      <div className="brand">
-        Chord<span>Finder</span>
+      <div className="bar-left">
+        <div className="brand">
+          Chord<span>Finder</span>
+        </div>
+        {nav}
       </div>
       <div className="status">
         <span className="status-text" title={midi.error ?? undefined}>
@@ -54,7 +60,11 @@ export function StatusBar({ midi, size, onSize, useSustain, onSustain, children 
         )}
         {midi.devices.length === 1 && <span className="pill">{midi.devices[0]!.name}</span>}
         <label className="pill">
-          <select value={size} onChange={(e) => onSize(Number(e.target.value) as KeyboardSize)} aria-label="Keyboard size">
+          <select
+            value={size}
+            onChange={(e) => onSize(Number(e.target.value) as KeyboardSize)}
+            aria-label="Keyboard size"
+          >
             {KEYBOARD_SIZES.map((s) => (
               <option key={s} value={s}>
                 {s} keys

@@ -86,7 +86,12 @@ function joinNames(names: string[]): string {
 const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 
 /** Reason for a diatonic move, written from the listener's point of view. */
-function diatonicReason(key: MusicalKey, from: number, to: number, ctx: { home: string; dominant: string; sharedNames: string[] }): string {
+function diatonicReason(
+  key: MusicalKey,
+  from: number,
+  to: number,
+  ctx: { home: string; dominant: string; sharedNames: string[] },
+): string {
   const { home, dominant, sharedNames } = ctx;
   const keeps = sharedNames.length >= 2 ? `, keeps ${joinNames(sharedNames)}` : '';
   const major = key.mode === 'major';
@@ -102,14 +107,21 @@ function diatonicReason(key: MusicalKey, from: number, to: number, ctx: { home: 
       return major ? `Opens out${keeps || ', away from home'}` : `Darkens and moves away from home${keeps}`;
     case 5:
       if (from === 4) return `Deceptive turn, sidesteps home`;
-      if (major) return sharedNames.length >= 2 ? `Shares ${COUNT_WORDS[sharedNames.length]} notes, a softer mood` : 'The relative minor, a softer mood';
+      if (major)
+        return sharedNames.length >= 2
+          ? `Shares ${COUNT_WORDS[sharedNames.length]} notes, a softer mood`
+          : 'The relative minor, a softer mood';
       return `Lifts to the major six, broad and open`;
     case 1:
       return `Sets up the dominant ${dominant}`;
     case 2:
       return major ? `A gentle step${keeps}` : `The relative major, brightens the mood`;
     case 6:
-      return major ? `Restless, leans hard into ${home}` : from === 5 ? `Climbs toward ${home}` : `Steps down a tone, a modal lift`;
+      return major
+        ? `Restless, leans hard into ${home}`
+        : from === 5
+          ? `Climbs toward ${home}`
+          : `Steps down a tone, a modal lift`;
     default:
       return 'In the key';
   }
@@ -122,13 +134,25 @@ function borrowedChords(key: MusicalKey, sevenths: boolean): { id: ChordId; reas
   if (key.mode === 'major') {
     return [
       { id: { rootPc: pitchClass(t + 5), type: sevenths ? 'm7' : 'm' }, reason: 'Minor four, a bittersweet pull home' },
-      { id: { rootPc: pitchClass(t + 10), type: sevenths ? '7' : 'M' }, reason: `Borrowed from ${parallel}, a rock-flavoured lift` },
-      { id: { rootPc: pitchClass(t + 8), type: sevenths ? 'maj7' : 'M' }, reason: `Borrowed from ${parallel}, a darker, cinematic shift` },
-      { id: { rootPc: pitchClass(t + 3), type: sevenths ? 'maj7' : 'M' }, reason: `Borrowed from ${parallel}, a bold sidestep` },
+      {
+        id: { rootPc: pitchClass(t + 10), type: sevenths ? '7' : 'M' },
+        reason: `Borrowed from ${parallel}, a rock-flavoured lift`,
+      },
+      {
+        id: { rootPc: pitchClass(t + 8), type: sevenths ? 'maj7' : 'M' },
+        reason: `Borrowed from ${parallel}, a darker, cinematic shift`,
+      },
+      {
+        id: { rootPc: pitchClass(t + 3), type: sevenths ? 'maj7' : 'M' },
+        reason: `Borrowed from ${parallel}, a bold sidestep`,
+      },
     ];
   }
   return [
-    { id: { rootPc: pitchClass(t + 5), type: sevenths ? '7' : 'M' }, reason: `Major four from ${parallel}, a Dorian brightness` },
+    {
+      id: { rootPc: pitchClass(t + 5), type: sevenths ? '7' : 'M' },
+      reason: `Major four from ${parallel}, a Dorian brightness`,
+    },
     { id: { rootPc: t, type: 'M' }, reason: `Major home chord, a bright “Picardy” ending` },
   ];
 }
@@ -155,7 +179,10 @@ export function suggestNext(current: ChordId, key: MusicalKey, limit = MAX_SUGGE
     entry.contributions.push(c);
     entries.set(k, entry);
   };
-  const sharedNames = (id: ChordId) => chordPitchClasses(id).filter((pc) => currentPcs.has(pc)).map(spell);
+  const sharedNames = (id: ChordId) =>
+    chordPitchClasses(id)
+      .filter((pc) => currentPcs.has(pc))
+      .map(spell);
 
   // 1. Diatonic chords, weighted by the common-move table.
   for (let to = 0; to < 7; to++) {

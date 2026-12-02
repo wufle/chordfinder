@@ -40,10 +40,20 @@ function arc(r1: number, r2: number, a0: number, a1: number): string {
 const STYLE: Record<CellState | 'none', { fill: string; stroke: string; text: string; weight: number }> = {
   none: { fill: 'var(--panel)', stroke: 'none', text: 'var(--muted)', weight: 400 },
   home: { fill: 'var(--root)', stroke: 'none', text: 'var(--bg)', weight: 600 },
-  strong: { fill: 'color-mix(in srgb, var(--ink) 14%, var(--panel))', stroke: 'var(--ink)', text: 'var(--ink)', weight: 600 },
+  strong: {
+    fill: 'color-mix(in srgb, var(--ink) 14%, var(--panel))',
+    stroke: 'var(--ink)',
+    text: 'var(--ink)',
+    weight: 600,
+  },
   near: { fill: 'color-mix(in srgb, var(--third) 22%, var(--panel))', stroke: 'none', text: 'var(--ink)', weight: 500 },
   target: { fill: 'var(--seventh)', stroke: 'none', text: 'var(--bg)', weight: 600 },
-  current: { fill: 'color-mix(in srgb, var(--root) 22%, var(--panel))', stroke: 'var(--root)', text: 'var(--ink)', weight: 600 },
+  current: {
+    fill: 'color-mix(in srgb, var(--root) 22%, var(--panel))',
+    stroke: 'var(--root)',
+    text: 'var(--ink)',
+    weight: 600,
+  },
 };
 
 /** Circle of fifths, rotated so the key (or its relative major) sits at the top. */
@@ -74,7 +84,12 @@ export function Wheel({ musicalKey, states, centre, size, onPick }: WheelProps) 
           onClick={onPick ? () => onPick({ rootPc: pc, type: ring === 'major' ? 'M' : 'm' }) : undefined}
         >
           <title>{label}</title>
-          <path d={arc(r1, r2, a0, a1)} fill={st.fill} stroke={st.stroke} strokeWidth={st.stroke === 'none' ? 0 : 1.5} />
+          <path
+            d={arc(r1, r2, a0, a1)}
+            fill={st.fill}
+            stroke={st.stroke}
+            strokeWidth={st.stroke === 'none' ? 0 : 1.5}
+          />
           <text
             x={rr * Math.sin(mid)}
             y={-rr * Math.cos(mid) + (ring === 'major' ? 7 : 5)}
@@ -91,7 +106,14 @@ export function Wheel({ musicalKey, states, centre, size, onPick }: WheelProps) 
   }
 
   return (
-    <svg className="wheel" width={size} height={size} viewBox="-200 -200 400 400" role="img" aria-label="Circle of fifths">
+    <svg
+      className="wheel"
+      width={size}
+      height={size}
+      viewBox="-200 -200 400 400"
+      role="img"
+      aria-label="Circle of fifths"
+    >
       {cells}
       <text x={0} y={-6} textAnchor="middle" fontSize={15} fill="var(--muted)">
         {centre[0]}

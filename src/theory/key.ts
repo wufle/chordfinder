@@ -79,5 +79,8 @@ export function spellPitchClass(pc: number, key: MusicalKey): string {
 
 /** Display form with real accidentals: "Bb" → "B♭", "F##" → "F𝄪". */
 export function prettyAccidentals(name: string): string {
-  return name.replace(/##/g, '𝄪').replace(/#/g, '♯').replace(/b/g, (m, i: number) => (i === 0 ? m : '♭'));
+  return name
+    .replace(/##/g, '𝄪')
+    .replace(/#/g, '♯')
+    .replace(/b/g, (m, i: number) => (i === 0 ? m : '♭'));
 }

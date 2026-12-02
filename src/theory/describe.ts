@@ -42,8 +42,9 @@ export function describeInKey(key: MusicalKey, id: ChordId): string {
   }
   const semis = pitchClass(id.rootPc - tonicPc(key));
   const parallel = `${prettyAccidentals(key.tonic)} ${key.mode === 'major' ? 'minor' : 'major'}`;
-  const borrowedMajor = key.mode === 'major' && ((semis === 5 && q === 'minor') || ([3, 8, 10].includes(semis) && q === 'major'));
-  const borrowedMinor = key.mode === 'minor' && ((semis === 5 || semis === 0) && q === 'major');
+  const borrowedMajor =
+    key.mode === 'major' && ((semis === 5 && q === 'minor') || ([3, 8, 10].includes(semis) && q === 'major'));
+  const borrowedMinor = key.mode === 'minor' && (semis === 5 || semis === 0) && q === 'major';
   if (borrowedMajor || borrowedMinor) return `Borrowed from ${parallel} for extra colour.`;
   return `Outside ${label}, a chromatic colour.`;
 }

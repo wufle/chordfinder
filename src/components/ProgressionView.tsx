@@ -1,0 +1,269 @@
+import { useState } from 'react';
+import { formatChord } from '../theory/chordName';
+import { keyLabel, type MusicalKey } from '../theory/key';
+import { writeMidiFile } from '../theory/midiFile';
+import {
+  moveItem,
+  progressionText,
+  removeItem,
+  type ProgressionItem,
+  type SavedProgression,
+} from '../theory/progression';
+import type { Suggestion } from '../theory/suggest';
+import { ChordSymbol } from './ChordSymbol';
+import { Contour } from './Contour';
+
+interface ProgressionViewProps {
+  items: ProgressionItem[];
+  setItems: (items: ProgressionItem[]) => void;
+  musicalKey: MusicalKey;
+  recording: boolean;
+  setRecording: (on: boolean) => void;
+  bpm: number;
+  setBpm: (bpm: number) => void;
+  loop: boolean;
+  setLoop: (on: boolean) => void;
+  player: { playing: boolean; step: number | null; play: (from?: number) => void; stop: () => void };
+  /** Suggestions after the last chord. */
+  nextUp: Suggestion[];
+  onTry: (s: Suggestion) => void;
+  onAudition: (item: ProgressionItem) => void;
+  saved: SavedProgression[];
+  setSaved: (saved: SavedProgression[]) => void;
+}
+
+function download(name: string, data: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Recorded chords: replay, reorder, save and export. */
+export function ProgressionView(props: ProgressionViewProps) {
+  const {
+    items,
+    setItems,
+    musicalKey,
+    recording,
+    setRecording,
+    bpm,
+    setBpm,
+    loop,
+    setLoop,
+    player,
+    nextUp,
+    onTry,
+    onAudition,
+    saved,
+    setSaved,
+  } = props;
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+  const text = progressionText(items, musicalKey);
+  const last = items.at(-1);
+
+  const exportMidi = () => {
+    const file = writeMidiFile(items, { bpm, name: text });
+    download(
+      `${text.replace(/[^\w#♯♭ -]+/g, '').replace(/\s+/g, '-') || 'progression'}.mid`,
+      file.slice().buffer,
+      'audio/midi',
+    );
+  };
+  const copyText = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      download('progression.txt', text, 'text/plain');
+    }
+  };
+  const save = () => {
+    const name = window.prompt('Name this progression', text);
+    if (!name) return;
+    const entry: SavedProgression = { name, key: musicalKey, items, savedAt: Date.now() };
+    setSaved([entry, ...saved.filter((s) => s.name !== name)].slice(0, 50));
+  };
+  const load = (name: string) => {
+    const entry = saved.find((s) => s.name === name);
+    if (entry) {
+      player.stop();
+      setItems(entry.items);
+    }
+  };
+  const remove = (name: string) => {
+    if (window.confirm(`Delete “${name}”?`)) setSaved(saved.filter((s) => s.name !== name));
+  };
+
+  return (
+    <section className="progression">
+      <div className="prog-bar">
+        <div className="prog-title">
+          Your progression in {keyLabel(musicalKey)}
+          <button
+            type="button"
+            className={`pill rec${recording ? ' on' : ''}`}
+            onClick={() => setRecording(!recording)}
+            title="When on, every chord you play is added"
+          >
+            <i className="rec-dot" />
+            {recording ? 'Recording' : 'Paused'}
+          </button>
+        </div>
+        <div className="prog-controls">
+          <button
+            type="button"
+            className="pill"
+            disabled={items.length === 0}
+            onClick={() => (player.playing ? player.stop() : player.play())}
+          >
+            {player.playing ? (
+              <svg width="12" height="12" aria-hidden="true">
+                <rect x="1" y="1" width="10" height="10" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg width="12" height="14" aria-hidden="true">
+                <path d="M1 1L11 7L1 13Z" fill="currentColor" />
+              </svg>
+            )}
+            {player.playing ? 'Stop' : 'Play'}
+          </button>
+          <label className="pill toggle">
+            <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />
+            Loop
+          </label>
+          <label className="pill bpm">
+            <input
+              type="number"
+              min={40}
+              max={220}
+              value={bpm}
+              onChange={(e) => setBpm(Math.max(40, Math.min(220, Number(e.target.value) || 90)))}
+              aria-label="Tempo"
+            />
+            BPM
+          </label>
+          <button type="button" className="pill" disabled={items.length === 0} onClick={exportMidi}>
+            Export MIDI
+          </button>
+          <button type="button" className="pill" disabled={items.length === 0} onClick={() => void copyText()}>
+            {copied ? 'Copied' : 'Copy chords'}
+          </button>
+          <button type="button" className="pill" disabled={items.length === 0} onClick={save}>
+            Save
+          </button>
+          {saved.length > 0 && (
+            <label className="pill">
+              <select value="" onChange={(e) => load(e.target.value)} aria-label="Load a saved progression">
+                <option value="">Open saved…</option>
+                {saved.map((s) => (
+                  <option key={s.name} value={s.name}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {saved.length > 0 && (
+            <label className="pill">
+              <select
+                value=""
+                onChange={(e) => e.target.value && remove(e.target.value)}
+                aria-label="Delete a saved progression"
+              >
+                <option value="">Delete saved…</option>
+                {saved.map((s) => (
+                  <option key={s.name} value={s.name}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            type="button"
+            className="pill"
+            disabled={items.length === 0}
+            onClick={() => {
+              player.stop();
+              setItems([]);
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="prog-empty">
+          {recording
+            ? 'Play some chords and they’ll appear here, ready to replay, reorder and save.'
+            : 'Recording is paused. Turn it on, then play some chords.'}
+        </p>
+      ) : (
+        <>
+          <ol className="chips" aria-label="Chords in order. Drag to reorder.">
+            {items.map((item, i) => (
+              <li
+                key={`${i}-${item.id.rootPc}-${item.id.type}`}
+                className={`chip-chord${player.step === i ? ' playing' : ''}${dragFrom === i ? ' dragging' : ''}`}
+                draggable
+                onDragStart={(e) => {
+                  setDragFrom(i);
+                  e.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragFrom !== null) setItems(moveItem(items, dragFrom, i));
+                  setDragFrom(null);
+                }}
+                onDragEnd={() => setDragFrom(null)}
+              >
+                <button type="button" className="chip-play" onClick={() => onAudition(item)} title="Hear this chord">
+                  <ChordSymbol name={formatChord(item.id, musicalKey)} />
+                </button>
+                <button
+                  type="button"
+                  className="chip-x"
+                  onClick={() => setItems(removeItem(items, i))}
+                  aria-label="Remove chord"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ol>
+          <Contour
+            chords={items.map((i) => i.id)}
+            musicalKey={musicalKey}
+            step={player.step}
+            next={nextUp[0]?.id ?? null}
+          />
+        </>
+      )}
+
+      {last && nextUp.length > 0 && (
+        <div className="try-row">
+          <span className="muted-inline">After {formatChord(last.id, musicalKey).text}, try</span>
+          {nextUp.slice(0, 4).map((s, i) => (
+            <button
+              key={s.text}
+              type="button"
+              className={`pill try${i === 0 ? ' first' : ''}`}
+              onClick={() => onTry(s)}
+              title={`Add ${s.text} to the progression`}
+            >
+              <ChordSymbol name={formatChord(s.id, musicalKey)} />
+              <span className="try-why">{s.reason}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

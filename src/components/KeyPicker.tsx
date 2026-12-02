@@ -19,7 +19,10 @@ export function KeyPicker({ current, picked, source, onPick }: KeyPickerProps) {
   return (
     <label className="pill keypicker" title="Pick a key, or let ChordFinder detect it from what you play">
       <span>
-        Key <b>{tonicLabel} {modeWords.join(' ')}</b>
+        Key{' '}
+        <b>
+          {tonicLabel} {modeWords.join(' ')}
+        </b>
         {picked ? '' : `, ${source}`}
       </span>
       <select

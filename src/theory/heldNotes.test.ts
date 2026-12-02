@@ -16,15 +16,37 @@ describe('applyMidiMessage', () => {
   });
 
   it('treats note-on with velocity 0 as note-off', () => {
-    expect(soundingNotes(play([[0x90, 60, 100], [0x90, 60, 0]]))).toEqual([]);
+    expect(
+      soundingNotes(
+        play([
+          [0x90, 60, 100],
+          [0x90, 60, 0],
+        ]),
+      ),
+    ).toEqual([]);
   });
 
   it('accepts messages on any channel', () => {
-    expect(soundingNotes(play([[0x93, 64, 90], [0x9f, 67, 90]]))).toEqual([64, 67]);
+    expect(
+      soundingNotes(
+        play([
+          [0x93, 64, 90],
+          [0x9f, 67, 90],
+        ]),
+      ),
+    ).toEqual([64, 67]);
   });
 
   it('returns notes sorted ascending', () => {
-    expect(soundingNotes(play([[0x90, 67, 1], [0x90, 60, 1], [0x90, 64, 1]]))).toEqual([60, 64, 67]);
+    expect(
+      soundingNotes(
+        play([
+          [0x90, 67, 1],
+          [0x90, 60, 1],
+          [0x90, 64, 1],
+        ]),
+      ),
+    ).toEqual([60, 64, 67]);
   });
 
   it('ignores note-off for notes that are not held', () => {
@@ -84,7 +106,11 @@ describe('applyMidiMessage', () => {
   });
 
   it('clears everything on all-notes-off', () => {
-    const held = play([[0x90, 60, 100], [0x90, 64, 100], [0xb0, 123, 0]]);
+    const held = play([
+      [0x90, 60, 100],
+      [0x90, 64, 100],
+      [0xb0, 123, 0],
+    ]);
     expect(soundingNotes(held)).toEqual([]);
   });
 });

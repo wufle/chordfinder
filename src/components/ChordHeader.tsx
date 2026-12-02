@@ -61,7 +61,9 @@ export function ChordHeader({ detection, musicalKey, live }: ChordHeaderProps) {
               </span>
             ))}
             {detection.alternates.length > 0 && (
-              <span className="muted-inline alt">Also reads as {detection.alternates.map((a) => a.text).join(', ')}</span>
+              <span className="muted-inline alt">
+                Also reads as {detection.alternates.map((a) => a.text).join(', ')}
+              </span>
             )}
             {!live && <span className="tag">last played</span>}
           </div>

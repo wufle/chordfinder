@@ -1,12 +1,5 @@
 import { Chord, Note } from '@tonaljs/tonal';
-import {
-  chordStyle,
-  chordToneNames,
-  chordTypeName,
-  formatChord,
-  type ChordId,
-  type ChordName,
-} from './chordName';
+import { chordStyle, chordToneNames, chordTypeName, formatChord, type ChordId, type ChordName } from './chordName';
 import { keyScale, prettyAccidentals, spellPitchClass, type MusicalKey } from './key';
 import { pitchClass } from './notes';
 
@@ -58,7 +51,17 @@ const INTERVAL_NAMES = [
   'major seventh',
 ];
 
-const ORDINALS: Record<number, string> = { 2: '2nd', 3: '3rd', 4: '4th', 5: '5th', 6: '6th', 7: '7th', 9: '9th', 11: '11th', 13: '13th' };
+const ORDINALS: Record<number, string> = {
+  2: '2nd',
+  3: '3rd',
+  4: '4th',
+  5: '5th',
+  6: '6th',
+  7: '7th',
+  9: '9th',
+  11: '11th',
+  13: '13th',
+};
 
 interface Candidate {
   id: ChordId;

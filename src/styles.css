@@ -73,7 +73,7 @@ body {
   color: var(--muted);
 }
 .status-text {
-  margin-right: 14px;
+  margin-right: 6px;
 }
 .dot {
   display: inline-block;
@@ -543,4 +543,206 @@ body {
   .kb {
     height: 140px;
   }
+}
+
+/* ---------- tabs and sound ---------- */
+.bar-left {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--panel);
+  border-radius: 999px;
+  padding: 4px;
+}
+.tabs button {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tabs button.active {
+  background: var(--line);
+  color: var(--ink);
+}
+.tabs .count {
+  font-size: 12px;
+  color: var(--root);
+}
+.rec-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.rec.on .rec-dot,
+.rec-dot.small {
+  background: #e5484d;
+  box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.2);
+}
+.rec-dot.small {
+  width: 7px;
+  height: 7px;
+}
+.pill.sound input[type='range'] {
+  width: 70px;
+  accent-color: var(--root);
+}
+.toggle-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.toggle-inline input {
+  accent-color: var(--root);
+}
+.pill.attention {
+  border-color: var(--root);
+  color: var(--root);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--root) 25%, transparent);
+  }
+}
+button.pill {
+  cursor: pointer;
+}
+button.pill:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+button.pill:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- progression ---------- */
+.progression {
+  flex: 1;
+  margin-bottom: 20px;
+}
+.prog-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.prog-title {
+  font-size: 15px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.prog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.pill.bpm input {
+  width: 46px;
+  background: transparent;
+  border: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: right;
+}
+.prog-empty {
+  color: var(--faint);
+  font-size: 17px;
+  padding: 80px 0;
+  text-align: center;
+}
+.chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.chip-chord {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  cursor: grab;
+  transition: border-color 0.15s;
+}
+.chip-chord.playing {
+  border-color: var(--root);
+  background: color-mix(in srgb, var(--root) 14%, var(--panel));
+}
+.chip-chord.dragging {
+  opacity: 0.4;
+}
+.chip-play {
+  background: transparent;
+  border: none;
+  color: var(--ink);
+  font: inherit;
+  padding: 8px 4px 8px 14px;
+  cursor: pointer;
+}
+.chip-play .sym {
+  font-size: 26px;
+  font-weight: 400;
+}
+.chip-x {
+  background: transparent;
+  border: none;
+  color: var(--faint);
+  font-size: 18px;
+  padding: 0 12px 0 8px;
+  cursor: pointer;
+  align-self: stretch;
+}
+.chip-x:hover {
+  color: var(--seventh);
+}
+.contour {
+  width: 100%;
+  height: auto;
+  display: block;
+  font-family: inherit;
+}
+.try-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+.pill.try {
+  font-size: 17px;
+  gap: 10px;
+}
+.pill.try.first {
+  border-color: var(--root);
+}
+.pill.try .sym {
+  font-weight: 400;
+}
+.try-why {
+  color: var(--muted);
+  font-size: 13px;
 }

@@ -45,7 +45,9 @@ export function Keyboard({ low, high, lit, colours, ghost, label = noteName, onT
         }}
       >
         {(on || next) && <span className="lbl">{label(k.midi)}</span>}
-        {!on && !next && !k.black && k.midi % 12 === 0 && <span className="lbl octave">{noteNameWithOctave(k.midi)}</span>}
+        {!on && !next && !k.black && k.midi % 12 === 0 && (
+          <span className="lbl octave">{noteNameWithOctave(k.midi)}</span>
+        )}
       </button>
     );
   };

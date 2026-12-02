@@ -21,4 +21,12 @@ npm run build   # production build in dist/
 
 Plug in a USB MIDI keyboard before or after opening the page and allow MIDI access when the browser asks. No keyboard? Click the on-screen keys to toggle notes.
 
-**Status:** Phase 1 (MIDI in, keys light up) is done. Phase 2 (naming the chord) is next.
+Browsers keep audio muted until you click or press a key on the page, so click once to turn on the built-in sound (the **Sound** pill pulses until you do). Untick it if your keyboard has its own speakers.
+
+## What's in it
+
+- **Explore:** the chord you're holding, set lead-sheet style with each tone coloured, plus 6–8 suggestions for what comes next. Each suggestion has a Roman numeral and a reason. Hover or click a suggestion (or a cell on the circle of fifths) to see the closest voicing as dashed keys.
+- **Progression:** every chord you play is recorded. Replay at any tempo, loop it, drag to reorder, save to the browser, export as MIDI or copy as chord text.
+- **Key:** detected from what you play, or pick one from the menu at the top right.
+
+Music logic lives in `src/theory/` as plain TypeScript with unit tests (`npm test`).
