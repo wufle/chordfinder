@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
 import { synth } from './audio/synth';
 import type { ChordId } from './theory/chordName';
-import { judge, nextTempo, practiceReducer, startPractice, summarise, type Judgement } from './theory/practice';
+import {
+  isReleasing,
+  judge,
+  nextTempo,
+  practiceReducer,
+  practiceStep,
+  startPractice,
+  summarise,
+  type Judgement,
+} from './theory/practice';
 import type { ProgressionItem } from './theory/progression';
 import { voiceProgression } from './theory/surprise';
 
@@ -22,8 +31,6 @@ interface UsePracticeOptions {
   onHit: () => void;
 }
 
-const sameSet = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((n) => b.includes(n));
-
 /** Runs a play-along round over the progression. */
 export function usePractice({
   items,
@@ -38,7 +45,8 @@ export function usePractice({
 }: UsePracticeOptions) {
   const [state, dispatch] = useReducer(practiceReducer, Date.now(), startPractice);
   const [lastHit, setLastHit] = useState(0);
-  const lastHitNotes = useRef<readonly number[] | null>(null);
+  // The chord just played, ignored while you let go of it.
+  const [justPlayed, setJustPlayed] = useState<readonly number[] | null>(null);
   const total = items.length;
 
   // Voicings to show: smooth, around middle C, no bass note (easier to play).
@@ -50,7 +58,7 @@ export function usePractice({
   const target: ChordId | undefined = items[state.index]?.id;
 
   const restart = () => {
-    lastHitNotes.current = null;
+    setJustPlayed(null);
     dispatch({ type: 'restart', now: Date.now() });
   };
 
@@ -62,17 +70,13 @@ export function usePractice({
   // Judge each settled set of notes once.
   useEffect(() => {
     if (!active || state.done || !target) return;
-    if (lastHitNotes.current) {
-      if (sameSet(settled, lastHitNotes.current)) return; // still holding the last chord
-      lastHitNotes.current = null;
-    }
-    const j = judge(settled, target);
-    if (j.status === 'match') {
-      lastHitNotes.current = settled;
+    const step = practiceStep(settled, target, justPlayed);
+    setJustPlayed(step.justPlayed);
+    if (step.action === 'hit') {
       dispatch({ type: 'hit', now: Date.now(), total });
       setLastHit(Date.now());
       onHit();
-    } else if (j.status === 'wrong') {
+    } else if (step.action === 'wrong') {
       dispatch({ type: 'wrong' });
     }
   }, [settled]); // judge on new notes only
@@ -100,7 +104,13 @@ export function usePractice({
     if (state.done && mode === 'in-time') setBpm(nextTempo(bpm, summary));
   }, [state.done]);
 
-  const live: Judgement | null = target ? judge(sounding, target) : null;
+  // While you're letting go of the chord you just played, show nothing as wrong.
+  const releasing = isReleasing(sounding, justPlayed);
+  const live: Judgement | null = !target
+    ? null
+    : releasing
+      ? { status: 'empty', correct: [], wrong: [], missing: [] }
+      : judge(sounding, target);
 
   return {
     state,

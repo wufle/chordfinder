@@ -1,6 +1,6 @@
 import { Note } from '@tonaljs/tonal';
 import { describe, expect, it } from 'vitest';
-import { judge, nextTempo, practiceReducer, startPractice, summarise } from './practice';
+import { isReleasing, judge, nextTempo, practiceReducer, practiceStep, startPractice, summarise } from './practice';
 
 const midi = (s: string) => (s ? s.split(' ').map((n) => Note.midi(n)!) : []);
 const ch = (root: string, type: string) => ({ rootPc: Note.chroma(root)!, type });
@@ -66,5 +66,52 @@ describe('practice round', () => {
     const sloppy = summarise([{ misses: 2, seconds: 1, timedOut: false }]);
     expect(nextTempo(60, perfect)).toBe(65);
     expect(nextTempo(60, sloppy)).toBe(60);
+  });
+});
+
+describe('moving between chords', () => {
+  // Plays a sequence of settled note sets against targets, like the app does.
+  function run(targets: ReturnType<typeof ch>[], sets: string[]) {
+    let index = 0;
+    let justPlayed: readonly number[] | null = null;
+    const log: string[] = [];
+    for (const set of sets) {
+      const target = targets[index];
+      if (!target) break;
+      const r = practiceStep(midi(set), target, justPlayed);
+      justPlayed = r.justPlayed;
+      if (r.action) log.push(r.action);
+      if (r.action === 'hit') index++;
+    }
+    return log;
+  }
+  const C = ch('C', 'M');
+  const Am = ch('A', 'm');
+  const F = ch('F', 'M');
+
+  it('does not count letting go of the last chord as a mistake', () => {
+    // Play C, release it a note at a time, then play Am.
+    expect(run([C, Am], ['C4 E4 G4', 'C4 E4', 'C4', '', 'A3 C4 E4'])).toEqual(['hit', 'hit']);
+  });
+
+  it('allows keeping shared notes held and moving only what changes', () => {
+    // C → Am keeping C and E down: G moves to A.
+    expect(run([C, Am], ['C4 E4 G4', 'C4 E4', 'C4 E4 A4'])).toEqual(['hit', 'hit']);
+  });
+
+  it('still catches a real wrong note on the next chord', () => {
+    expect(run([C, Am], ['C4 E4 G4', 'C4 E4 F4'])).toEqual(['hit', 'wrong']);
+  });
+
+  it('needs the chord played again when the next target is the same chord', () => {
+    // Holding C doesn't complete a second C; release and replay does.
+    expect(run([C, C, F], ['C4 E4 G4', 'C4 E4 G4', '', 'C4 E4 G4', 'C4 F4 A4'])).toEqual(['hit', 'hit', 'hit']);
+  });
+
+  it('knows when you are still letting go', () => {
+    expect(isReleasing(midi('C4 E4'), midi('C4 E4 G4'))).toBe(true);
+    expect(isReleasing(midi('C4 E4 A4'), midi('C4 E4 G4'))).toBe(false);
+    expect(isReleasing([], midi('C4 E4 G4'))).toBe(false);
+    expect(isReleasing(midi('C4'), null)).toBe(false);
   });
 });

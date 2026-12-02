@@ -114,3 +114,31 @@ export function summarise(results: readonly ChordResult[]): RoundSummary {
 export function nextTempo(bpm: number, summary: RoundSummary): number {
   return summary.perfect ? Math.min(200, bpm + 5) : bpm;
 }
+
+/**
+ * After a correct chord you're still holding it while the next target appears.
+ * Notes from that chord (and letting them go) shouldn't count against the next
+ * one. You're "releasing" while everything held belongs to the chord just played.
+ */
+export function isReleasing(held: readonly number[], justPlayed: readonly number[] | null): boolean {
+  return justPlayed !== null && held.length > 0 && held.every((n) => justPlayed.includes(n));
+}
+
+export interface StepResult {
+  /** What to record for this set of notes. */
+  action: 'hit' | 'wrong' | null;
+  /** The chord just played, while you're still letting go of it. */
+  justPlayed: readonly number[] | null;
+}
+
+/** Judge one settled set of notes, ignoring the tail end of the previous chord. */
+export function practiceStep(
+  settled: readonly number[],
+  target: ChordId,
+  justPlayed: readonly number[] | null,
+): StepResult {
+  if (isReleasing(settled, justPlayed)) return { action: null, justPlayed };
+  const j = judge(settled, target);
+  if (j.status === 'match') return { action: 'hit', justPlayed: settled };
+  return { action: j.status === 'wrong' ? 'wrong' : null, justPlayed: null };
+}
