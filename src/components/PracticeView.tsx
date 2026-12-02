@@ -29,15 +29,17 @@ function list(names: string[]): string {
 /** Play along: shows the keys for each chord and waits for you to play them. */
 export function PracticeView(props: PracticeViewProps) {
   const { items, musicalKey, practice, mode, setMode, bpm, setBpm, clicks, setClicks, onHear, onSurprise } = props;
-  const { state, summary, target, targetNotes, nextId, live, lastHit, restart } = practice;
+  const { state, summary, target, targetNotes, nextId, live, steady, lastHit, restart } = practice;
   const spell = (n: number) => prettyAccidentals(spellPitchClass(n, musicalKey));
 
-  // "Nice!" for a moment after each correct chord.
-  const [cheer, setCheer] = useState(false);
+  // "Nice!" for a moment after each correct chord. Worked out from the hit time
+  // during render (not set in an effect) so there's no one-frame gap before it.
+  const CHEER_MS = 800;
+  const cheer = lastHit > 0 && Date.now() - lastHit < CHEER_MS;
+  const [, redraw] = useState(0);
   useEffect(() => {
     if (!lastHit) return;
-    setCheer(true);
-    const t = setTimeout(() => setCheer(false), 800);
+    const t = setTimeout(() => redraw((n) => n + 1), CHEER_MS);
     return () => clearTimeout(t);
   }, [lastHit]);
 
@@ -63,11 +65,12 @@ export function PracticeView(props: PracticeViewProps) {
 
   const press = props.touch ? 'Tap' : 'Press';
   let feedback: { text: string; tone: string } = { text: `${press} the dashed keys together.`, tone: '' };
-  if (cheer) feedback = { text: 'Nice!', tone: 'good' };
-  else if (live?.status === 'partial')
-    feedback = { text: `Good. Now add ${list(live.missing.map(spell))}.`, tone: 'ok' };
-  else if (live?.status === 'wrong') {
-    const wrong = [...new Set(live.wrong.map(spell))];
+  // "Nice!" the moment the right keys are down; other messages wait for the notes to settle.
+  if (cheer || live?.status === 'match') feedback = { text: 'Nice!', tone: 'good' };
+  else if (steady?.status === 'partial')
+    feedback = { text: `Good. Now add ${list(steady.missing.map(spell))}.`, tone: 'ok' };
+  else if (steady?.status === 'wrong') {
+    const wrong = [...new Set(steady.wrong.map(spell))];
     feedback = {
       text: `${list(wrong)} ${wrong.length === 1 ? 'isn’t' : 'aren’t'} in this chord. Let go of ${wrong.length === 1 ? 'it' : 'them'}.`,
       tone: 'bad',

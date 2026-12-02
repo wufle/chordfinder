@@ -16,6 +16,8 @@ import { voiceProgression } from './theory/surprise';
 
 export type PracticeMode = 'own-pace' | 'in-time';
 
+const EMPTY: Judgement = { status: 'empty', correct: [], wrong: [], missing: [] };
+
 interface UsePracticeOptions {
   items: readonly ProgressionItem[];
   /** Notes held right now (for instant colouring). */
@@ -105,12 +107,12 @@ export function usePractice({
   }, [state.done]);
 
   // While you're letting go of the chord you just played, show nothing as wrong.
-  const releasing = isReleasing(sounding, justPlayed);
-  const live: Judgement | null = !target
-    ? null
-    : releasing
-      ? { status: 'empty', correct: [], wrong: [], missing: [] }
-      : judge(sounding, target);
+  const judgeNotes = (notes: readonly number[]): Judgement | null =>
+    !target ? null : isReleasing(notes, justPlayed) ? EMPTY : judge(notes, target);
+  // Instant, for key colours and an immediate "Nice!".
+  const live = judgeNotes(sounding);
+  // After the rolled-chord settle, for messages, so they don't flicker as fingers land.
+  const steady = judgeNotes(settled);
 
   return {
     state,
@@ -119,6 +121,7 @@ export function usePractice({
     targetNotes: voicings[state.index] ?? [],
     nextId: items[state.index + 1]?.id,
     live,
+    steady,
     lastHit,
     restart,
   };
