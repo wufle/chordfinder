@@ -34,6 +34,7 @@ import { guessKey } from './theory/keyGuess';
 import { noteNameWithOctave, pitchClass } from './theory/notes';
 import {
   appendChord,
+  MAX_PROGRESSION,
   isProgressionItem,
   sameHarmony as sameChord,
   type ProgressionItem,
@@ -41,6 +42,7 @@ import {
 } from './theory/progression';
 import { isStyleId, type StyleId } from './theory/styles';
 import { suggestNext, type Suggestion } from './theory/suggest';
+import { surprise } from './theory/surprise';
 import { closestVoicing, voiceMoves } from './theory/voicing';
 import { usePersistentState } from './usePersistentState';
 import { useSettledNotes } from './useSettledNotes';
@@ -278,6 +280,18 @@ export function App() {
     () => (lastItem ? plainify(suggestNext(lastItem.id, key, style), lastItem.id) : []),
     [lastItemId, key, style, simple], // identity of the last chord is root + type
   );
+  // "Surprise me": add a good-sounding four-chord phrase and play it.
+  const [surpriseNote, setSurpriseNote] = useState<string | null>(null);
+  const lastSurprise = useRef<string | undefined>(undefined);
+  const surpriseMe = () => {
+    const s = surprise(key, style, items.at(-1), Math.random, lastSurprise.current);
+    lastSurprise.current = s.name;
+    const next = [...items, ...s.items].slice(-MAX_PROGRESSION);
+    setItems(next);
+    setSurpriseNote(`${s.name}: ${s.items.map((i) => formatChord(i.id, key).text).join(' ')}`);
+    if (sound.soundOn) player.play(next.length - s.items.length, next);
+  };
+
   const tryNext = (s: Suggestion) => {
     const notes = closestVoicing(lastItem?.notes ?? [], chordPitchClasses(s.id));
     setItems((prev) => appendChord(prev, { id: s.id, notes }));
@@ -369,6 +383,8 @@ export function App() {
           setLoop={setLoop}
           player={player}
           nextUp={nextUp}
+          onSurprise={surpriseMe}
+          surpriseNote={surpriseNote}
           simple={simple}
           onTry={tryNext}
           undo={progression}

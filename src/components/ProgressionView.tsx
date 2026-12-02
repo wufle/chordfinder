@@ -28,6 +28,9 @@ interface ProgressionViewProps {
   /** Suggestions after the last chord. */
   nextUp: Suggestion[];
   onTry: (s: Suggestion) => void;
+  onSurprise: () => void;
+  /** What the last "Surprise me" added. */
+  surpriseNote: string | null;
   /** Beginner mode: hide theory labels on the contour. */
   simple?: boolean;
   undo: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
@@ -65,6 +68,8 @@ export function ProgressionView(props: ProgressionViewProps) {
     stylePicker,
     undo,
     simple,
+    onSurprise,
+    surpriseNote,
     onAudition,
     saved,
     setSaved,
@@ -123,6 +128,14 @@ export function ProgressionView(props: ProgressionViewProps) {
           </button>
         </div>
         <div className="prog-controls">
+          <button
+            type="button"
+            className="pill surprise"
+            onClick={onSurprise}
+            title="Add a good-sounding four-chord phrase in this key and style"
+          >
+            <span aria-hidden="true">✦</span> Surprise me
+          </button>
           <span className="undo-group">
             <button
               type="button"
@@ -253,9 +266,19 @@ export function ProgressionView(props: ProgressionViewProps) {
           {recording
             ? 'Play some chords and they’ll appear here, ready to replay, reorder and save.'
             : 'Recording is paused. Turn it on, then play some chords.'}
+          <br />
+          <button type="button" className="pill surprise big" onClick={onSurprise}>
+            <span aria-hidden="true">✦</span> Or let ChordFinder surprise you
+          </button>
         </p>
       ) : (
         <>
+          {surpriseNote && (
+            <p className="surprise-note">
+              <span aria-hidden="true">✦</span> Added <b>{surpriseNote}</b>. Not quite right? Undo, or surprise me
+              again.
+            </p>
+          )}
           <ChordChips
             items={items}
             musicalKey={musicalKey}

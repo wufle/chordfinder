@@ -17,12 +17,16 @@ export function usePlayer(items: readonly ProgressionItem[], bpm: number, loop: 
   }, []);
 
   const play = useCallback(
-    (from = 0) => {
+    /** Play from chord `from`. Pass `items` when they were just changed and haven't rendered yet. */
+    (from = 0, items?: readonly ProgressionItem[]) => {
       stop();
       synth.unlock();
       let i = from;
+      let pending = items;
       const tick = () => {
-        const { items: list, bpm: tempo, loop: looping } = state.current;
+        const { bpm: tempo, loop: looping } = state.current;
+        const list = pending ?? state.current.items;
+        pending = undefined;
         if (i >= list.length) {
           if (!looping || list.length === 0) return stop();
           i = 0;

@@ -939,3 +939,28 @@ button.pill:disabled {
   color: var(--faint);
   margin: -8px 0 14px;
 }
+
+/* ---------- surprise me ---------- */
+.pill.surprise {
+  border-color: var(--root);
+  color: var(--root);
+  font-weight: 600;
+}
+.pill.surprise:hover {
+  background: color-mix(in srgb, var(--root) 14%, transparent);
+}
+.pill.surprise.big {
+  margin-top: 22px;
+  font-size: 16px;
+  padding: 12px 22px;
+}
+.surprise-note {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.surprise-note span,
+.surprise-note b {
+  color: var(--root);
+  font-weight: 600;
+}
