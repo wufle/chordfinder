@@ -9,6 +9,11 @@ const LANES: [HarmonicFunction, string, string, string, number][] = [
   ['away', 'Away', 'subdominant', 'var(--third)', 165],
   ['home', 'Home', 'tonic', 'var(--root)', 270],
 ];
+const PLAIN_LANES: Record<HarmonicFunction, string> = {
+  tension: 'wants to resolve',
+  away: 'moving away',
+  home: 'settled',
+};
 const LANE_Y = Object.fromEntries(LANES.map((l) => [l[0], l[4]])) as Record<HarmonicFunction, number>;
 const LANE_COLOUR = Object.fromEntries(LANES.map((l) => [l[0], l[3]])) as Record<HarmonicFunction, string>;
 
@@ -19,10 +24,12 @@ interface ContourProps {
   step: number | null;
   /** The top suggestion after the last chord, drawn as a dashed continuation. */
   next: ChordId | null;
+  /** Beginner mode: no Roman numerals or theory subtitles. */
+  simple?: boolean;
 }
 
 /** The progression as a line across home, away and tension. */
-export function Contour({ chords, musicalKey, step, next }: ContourProps) {
+export function Contour({ chords, musicalKey, step, next, simple }: ContourProps) {
   const left = 230;
   const right = W - 60;
   const slots = chords.length + (next ? 1 : 0);
@@ -55,7 +62,7 @@ export function Contour({ chords, musicalKey, step, next }: ContourProps) {
             {name}
           </text>
           <text x={0} y={y + 20} fontSize={13} fill="var(--muted)">
-            {sub}
+            {simple ? PLAIN_LANES[fn] : sub}
           </text>
         </g>
       ))}
@@ -86,7 +93,7 @@ export function Contour({ chords, musicalKey, step, next }: ContourProps) {
             fontSize={13}
             fill="var(--muted)"
           >
-            then {romanNumeral(musicalKey, next)}?
+            then {simple ? formatChord(next, musicalKey).text : romanNumeral(musicalKey, next)}?
           </text>
         </g>
       )}
@@ -118,7 +125,7 @@ export function Contour({ chords, musicalKey, step, next }: ContourProps) {
                 </tspan>
               )}
             </text>
-            {!compact && (
+            {!compact && !simple && (
               <text x={p.x} y={ty + (above ? -38 : 24)} textAnchor="middle" fontSize={14} fill="var(--muted)">
                 {romanNumeral(musicalKey, p.c)}
               </text>

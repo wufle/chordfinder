@@ -889,3 +889,14 @@ button.pill:disabled {
 .now-playing b {
   font-weight: 600;
 }
+
+/* ---------- beginner mode ---------- */
+.next.simple .next-row {
+  grid-template-columns: 110px 1fr auto;
+}
+.tip {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--third);
+  line-height: 1.45;
+}

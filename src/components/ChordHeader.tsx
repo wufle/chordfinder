@@ -1,4 +1,6 @@
+import { chordTypeName } from '../theory/chordName';
 import { describeInKey } from '../theory/describe';
+import { plainDescription } from '../theory/plain';
 import type { Detection } from '../theory/detect';
 import type { MusicalKey } from '../theory/key';
 import { ChordSymbol } from './ChordSymbol';
@@ -9,10 +11,12 @@ interface ChordHeaderProps {
   musicalKey: MusicalKey;
   /** False when showing the last chord after the keys were released. */
   live: boolean;
+  /** Beginner mode: say how it feels instead of naming the theory. */
+  simple?: boolean;
 }
 
 /** The chord being held: big lead-sheet name, what it is, and its tones. */
-export function ChordHeader({ detection, musicalKey, live }: ChordHeaderProps) {
+export function ChordHeader({ detection, musicalKey, live, simple }: ChordHeaderProps) {
   switch (detection.kind) {
     case 'none':
       return (
@@ -36,7 +40,11 @@ export function ChordHeader({ detection, musicalKey, live }: ChordHeaderProps) {
             <span className="plus">+</span>
             {detection.names[1]}
           </div>
-          <p className="desc">{detection.description}</p>
+          <p className="desc">
+            {simple
+              ? `${detection.names[0]} and ${detection.names[1]}. Add one more note to make a chord.`
+              : detection.description}
+          </p>
         </div>
       );
     case 'cluster':
@@ -51,7 +59,9 @@ export function ChordHeader({ detection, musicalKey, live }: ChordHeaderProps) {
         <div className={`chord-header${live ? '' : ' released'}`}>
           <ChordSymbol name={detection.name} className="big" />
           <p className="desc">
-            {detection.description} {describeInKey(musicalKey, detection.id)}
+            {simple
+              ? `${detection.name.root} ${chordTypeName(detection.id.type)}. ${plainDescription(musicalKey, detection.id)}`
+              : `${detection.description} ${describeInKey(musicalKey, detection.id)}`}
           </p>
           <div className="tones">
             {detection.tones.map((t) => (
@@ -60,7 +70,7 @@ export function ChordHeader({ detection, musicalKey, live }: ChordHeaderProps) {
                 {t.name} <span className="muted-inline">{t.label}</span>
               </span>
             ))}
-            {detection.alternates.length > 0 && (
+            {!simple && detection.alternates.length > 0 && (
               <span className="muted-inline alt">
                 Also reads as {detection.alternates.map((a) => a.text).join(', ')}
               </span>

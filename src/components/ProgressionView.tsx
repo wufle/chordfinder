@@ -27,6 +27,8 @@ interface ProgressionViewProps {
   /** Suggestions after the last chord. */
   nextUp: Suggestion[];
   onTry: (s: Suggestion) => void;
+  /** Beginner mode: hide theory labels on the contour. */
+  simple?: boolean;
   undo: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
   /** Style picker shown above the "After X, try" row. */
   stylePicker?: React.ReactNode;
@@ -61,6 +63,7 @@ export function ProgressionView(props: ProgressionViewProps) {
     onTry,
     stylePicker,
     undo,
+    simple,
     onAudition,
     saved,
     setSaved,
@@ -290,6 +293,7 @@ export function ProgressionView(props: ProgressionViewProps) {
             musicalKey={musicalKey}
             step={player.step}
             next={nextUp[0]?.id ?? null}
+            simple={simple}
           />
         </>
       )}

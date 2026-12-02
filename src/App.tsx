@@ -16,6 +16,7 @@ import { cellKey, Wheel, type CellState } from './components/Wheel';
 import { useMidi } from './midi/useMidi';
 import { chordPitchClasses, formatChord, type ChordId } from './theory/chordName';
 import { describeInKey, describeMoves, fifthsDistance } from './theory/describe';
+import { plainDescription, plainReason } from './theory/plain';
 import { detectChord } from './theory/detect';
 import { chordQuality, romanNumeral, tonicPc } from './theory/harmony';
 import { applyMidiMessage, EMPTY_HELD, setPedal, soundingNotes, type HeldNotesState } from './theory/heldNotes';
@@ -91,6 +92,7 @@ export function App() {
   const [bpm, setBpm] = usePersistentState('chordfinder.bpm', 90, isBpm);
   const [loop, setLoop] = usePersistentState('chordfinder.loop', true, isBool);
   const [style, setStyle] = usePersistentState<StyleId>('chordfinder.style', 'pop', isStyleId);
+  const [simple, setSimple] = usePersistentState('chordfinder.beginner', true, isBool);
   const sound = useSynth();
   const player = usePlayer(items, bpm, loop);
 
@@ -204,10 +206,13 @@ export function App() {
   }, [sounding, appNotes, key]);
 
   // ---- suggestions ----
+  // Beginner mode swaps theory reasons for plain English.
+  const plainify = (list: Suggestion[], from: ChordId) =>
+    simple ? list.map((s) => ({ ...s, reason: plainReason(key, from, s) })) : list;
   const currentId = current ? `${current.id.rootPc}:${current.id.type}` : '';
   const suggestions = useMemo(
-    () => (current ? suggestNext(current.id, key, style) : []),
-    [currentId, key, style], // current is rebuilt each render; its identity is root + type
+    () => (current ? plainify(suggestNext(current.id, key, style), current.id) : []),
+    [currentId, key, style, simple], // current is rebuilt each render; its identity is root + type
   );
 
   // ---- preview ----
@@ -270,8 +275,8 @@ export function App() {
   const lastItem = items.at(-1);
   const lastItemId = lastItem ? `${lastItem.id.rootPc}:${lastItem.id.type}` : '';
   const nextUp = useMemo(
-    () => (lastItem ? suggestNext(lastItem.id, key, style) : []),
-    [lastItemId, key, style], // identity of the last chord is root + type
+    () => (lastItem ? plainify(suggestNext(lastItem.id, key, style), lastItem.id) : []),
+    [lastItemId, key, style, simple], // identity of the last chord is root + type
   );
   const tryNext = (s: Suggestion) => {
     const notes = closestVoicing(lastItem?.notes ?? [], chordPitchClasses(s.id));
@@ -306,6 +311,13 @@ export function App() {
         ]
       : ['Key of', keyLabel(key)];
 
+  const top = suggestions[0];
+  const beginnerTip = preview
+    ? `The dashed keys show where your fingers go. Play them to hear ${previewName?.text ?? 'it'}.`
+    : top
+      ? `Not sure? Try ${top.text}. Hover it to see which keys to press, then play it.`
+      : 'Tip: press three or more keys at once to make a chord. Try C, E and G together.';
+
   const lit = useMemo(() => new Set([...sounding, ...appNotes]), [sounding, appNotes]);
   const { low, high } = KEYBOARD_RANGES[size];
   const outOfRange = [...lit].filter((n) => n < low || n > high);
@@ -336,6 +348,10 @@ export function App() {
           </nav>
         }
       >
+        <label className="pill toggle" title="Explain chords in plain English instead of music theory">
+          <input type="checkbox" checked={simple} onChange={(e) => setSimple(e.target.checked)} />
+          Beginner mode
+        </label>
         <SoundControl sound={sound} />
         <KeyPicker current={key} picked={pickedKey} source={guess ? 'detected' : 'default'} onPick={setPickedKey} />
       </StatusBar>
@@ -353,6 +369,7 @@ export function App() {
           setLoop={setLoop}
           player={player}
           nextUp={nextUp}
+          simple={simple}
           onTry={tryNext}
           undo={progression}
           stylePicker={<StylePicker value={style} onChange={setStyle} />}
@@ -373,16 +390,16 @@ export function App() {
               <PreviewHeader
                 from={current?.name ?? null}
                 to={previewName}
-                reason={preview.reason ?? describeInKey(key, preview.id)}
+                reason={preview.reason ?? (simple ? plainDescription(key, preview.id) : describeInKey(key, preview.id))}
                 moves={voicingBasis.length > 0 ? describeMoves(voiceMoves(voicingBasis, previewNotes), key) : []}
               />
             ) : (
-              <ChordHeader detection={shown} musicalKey={key} live={live} />
+              <ChordHeader detection={shown} musicalKey={key} live={live} simple={simple} />
             )}
             <StylePicker value={style} onChange={setStyle} />
             <div className="next-label">
               Where to go next
-              {current && (
+              {current && !simple && (
                 <span className="roman-current">
                   {romanNumeral(key, current.id)} in {keyLabel(key)}
                 </span>
@@ -390,11 +407,13 @@ export function App() {
             </div>
             <SuggestionList
               suggestions={suggestions}
+              simple={simple}
               musicalKey={key}
               selected={selectedText}
               onHover={(s) => setHovered(s ? { id: s.id, reason: s.reason } : null)}
               onSelect={pickSuggestion}
             />
+            {simple && <p className="tip">{beginnerTip}</p>}
           </div>
         </main>
       )}
