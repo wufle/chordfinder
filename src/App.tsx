@@ -176,17 +176,32 @@ export function App() {
   const shown = live ? liveDetection : detectChord(lastChordNotes, key);
   const current = shown.kind === 'chord' ? shown : null;
 
-  // Colour keys by chord-tone role as soon as they're pressed.
+  // ---- notes the app is playing (progression playback, or a chord you clicked to hear) ----
+  const [flash, setFlash] = useState<readonly number[]>([]);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashNotes = (notes: readonly number[], ms = 1200) => {
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    setFlash(notes);
+    flashTimer.current = setTimeout(() => setFlash([]), ms);
+  };
+  const playingItem = player.step !== null ? items[player.step] : undefined;
+  const appNotes = playingItem?.notes ?? flash;
+
+  // Colour keys by chord-tone role: yours as soon as they're pressed, then the app's.
   const keyColours = useMemo(() => {
-    const d = detectChord(sounding, key);
     const map = new Map<number, string>();
-    if (d.kind !== 'chord') return map;
-    for (const n of sounding) {
-      const tone = d.tones.find((t) => t.pc === pitchClass(n));
-      if (tone) map.set(n, ROLE_COLOURS[tone.role]);
-    }
+    const colour = (notes: readonly number[]) => {
+      const d = detectChord(notes, key);
+      if (d.kind !== 'chord') return;
+      for (const n of notes) {
+        const tone = d.tones.find((t) => t.pc === pitchClass(n));
+        if (tone) map.set(n, ROLE_COLOURS[tone.role]);
+      }
+    };
+    colour(appNotes);
+    colour(sounding);
     return map;
-  }, [sounding, key]);
+  }, [sounding, appNotes, key]);
 
   // ---- suggestions ----
   const currentId = current ? `${current.id.rootPc}:${current.id.type}` : '';
@@ -262,6 +277,7 @@ export function App() {
     const notes = closestVoicing(lastItem?.notes ?? [], chordPitchClasses(s.id));
     setItems((prev) => appendChord(prev, { id: s.id, notes }));
     audition(notes);
+    flashNotes(notes);
   };
 
   // ---- wheel ----
@@ -290,9 +306,9 @@ export function App() {
         ]
       : ['Key of', keyLabel(key)];
 
-  const lit = useMemo(() => new Set(sounding), [sounding]);
+  const lit = useMemo(() => new Set([...sounding, ...appNotes]), [sounding, appNotes]);
   const { low, high } = KEYBOARD_RANGES[size];
-  const outOfRange = sounding.filter((n) => n < low || n > high);
+  const outOfRange = [...lit].filter((n) => n < low || n > high);
   const spellMidi = (n: number) => prettyAccidentals(spellPitchClass(n, key));
   const selectedText = pinned ? formatChord(pinned.id, key).text : null;
 
@@ -340,7 +356,10 @@ export function App() {
           onTry={tryNext}
           undo={progression}
           stylePicker={<StylePicker value={style} onChange={setStyle} />}
-          onAudition={(item) => audition(item.notes)}
+          onAudition={(item) => {
+            audition(item.notes);
+            flashNotes(item.notes);
+          }}
           saved={saved}
           setSaved={setSaved}
         />
@@ -402,6 +421,18 @@ export function App() {
           </>
         ) : (
           <>
+            {playingItem && (
+              <span className="now-playing">
+                <svg width="10" height="12" aria-hidden="true">
+                  <path d="M1 1L9 6L1 11Z" fill="currentColor" />
+                </svg>
+                Playing <b>{formatChord(playingItem.id, key).text}</b>
+                <span className="muted-inline">
+                  {' '}
+                  {player.step! + 1} of {items.length} · {appNotes.map(spellMidi).join(' ')}
+                </span>
+              </span>
+            )}
             {outOfRange.length > 0 && (
               <span className="warn">
                 {outOfRange.map(noteNameWithOctave).join(', ')} {outOfRange.length === 1 ? 'is' : 'are'} outside the{' '}

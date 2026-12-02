@@ -876,3 +876,16 @@ button.pill:disabled {
   width: 16px;
   height: 16px;
 }
+
+.now-playing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+}
+.now-playing svg {
+  color: var(--root);
+}
+.now-playing b {
+  font-weight: 600;
+}
